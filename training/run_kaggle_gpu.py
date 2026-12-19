@@ -1,0 +1,145 @@
+"""Complete Kaggle GPU (T4/P100) turnkey script:
+1. Unpack & remap Adaption AutoScientist Run 1 LoRA archive (`tar.zst` + `model.language_model.layers.*` -> `model.layers.*`)
+2. Run Stage-2 targeted QLoRA polish (2,000 zero-leakage rows, completion-only loss masking)
+3. Evaluate Run 1 vs Stage-2 on dev.jsonl (360 rows)
+4. Evaluate WINNER + unmodified Qwen/Qwen3.5-4B baseline ONCE on frozen test.jsonl (720) & challenge.jsonl (160)
+5. Compute paired bootstrap 95% CIs + failure analysis + bundle all outputs for download!
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+
+def run(cmd: list[str]) -> None:
+    print(">>>", " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+def extract_and_remap(tgz_path: Path, raw_dir: Path, fixed_dir: Path) -> None:
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with tarfile.open(tgz_path, "r:*") as tf:
+            tf.extractall(raw_dir)
+    except tarfile.ReadError:
+        import zstandard as zstd
+        with tgz_path.open("rb") as fh:
+            data = zstd.ZstdDecompressor().stream_reader(fh).read()
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
+            tf.extractall(raw_dir)
+
+    cfg_path = next(raw_dir.rglob("adapter_config.json"))
+    src = cfg_path.parent
+    from safetensors.torch import load_file, save_file
+    tensors = load_file(str(src / "adapter_model.safetensors"))
+    fixed_dir.mkdir(parents=True, exist_ok=True)
+    for p in src.iterdir():
+        if p.name != "adapter_model.safetensors":
+            shutil.copy2(p, fixed_dir / p.name)
+    remapped = {k.replace("model.language_model.layers.", "model.layers."): v for k, v in tensors.items()}
+    save_file(remapped, str(fixed_dir / "adapter_model.safetensors"))
+    cfg = json.loads((fixed_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    if cfg.get("base_model_name_or_path") == "togethercomputer/Qwen3.5-4B":
+        cfg["base_model_name_or_path"] = "Qwen/Qwen3.5-4B"
+        (fixed_dir / "adapter_config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    print(f"Remapped {len(remapped)} LoRA tensors -> {fixed_dir}", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--work-dir", type=Path, default=Path("/kaggle/working/pl"))
+    parser.add_argument("--tgz", type=Path, required=True)
+    parser.add_argument("--epochs", type=float, default=2.0)
+    parser.add_argument("--skip-stage2", action="store_true")
+    args = parser.parse_args()
+
+    wd = args.work_dir
+    res = wd / "results"
+    res.mkdir(parents=True, exist_ok=True)
+
+    r1_dir = wd / "adapter_r1_fixed"
+    extract_and_remap(args.tgz, wd / "adapter_r1_raw", r1_dir)
+
+    sys_p = str(wd / "schema" / "system_prompt.txt")
+    dev_p = str(wd / "benchmark" / "dev.jsonl")
+    test_p = str(wd / "benchmark" / "test.jsonl")
+    chal_p = str(wd / "benchmark" / "challenge.jsonl")
+
+    winner_dir = str(r1_dir)
+    winner_name = "r1"
+
+    if not args.skip_stage2:
+        s2_dir = wd / "adapter_s2"
+        run([
+            sys.executable, str(wd / "training" / "stage2_qlora_polish.py"),
+            "--model-id", "Qwen/Qwen3.5-4B",
+            "--adapter-in", str(r1_dir),
+            "--train-jsonl", str(wd / "data" / "adaption_train_v2_2000.jsonl"),
+            "--adapter-out", str(s2_dir),
+            "--epochs", str(args.epochs),
+            "--lr", "3e-5", "--micro-batch", "2", "--grad-accum", "8", "--max-len", "1280",
+        ])
+        run([
+            sys.executable, str(wd / "evaluation" / "colab_eval.py"),
+            "--model-id", "Qwen/Qwen3.5-4B", "--adapter-dir", str(s2_dir),
+            "--system-prompt", sys_p, "--input-jsonl", dev_p,
+            "--output-jsonl", str(res / "promiselens_4b_s2_dev.jsonl"),
+            "--batch-size", "8", "--load-in-4bit", "--max-new-tokens", "320", "--embed-system-in-user",
+        ])
+        run([
+            sys.executable, str(wd / "evaluation" / "evaluate.py"),
+            "--gold", dev_p, "--pred", str(res / "promiselens_4b_s2_dev.jsonl"),
+            "--out", str(res / "promiselens_4b_s2_dev_report.json"),
+        ])
+        run([
+            sys.executable, str(wd / "evaluation" / "failure_analysis.py"),
+            "--gold", dev_p, "--pred", str(res / "promiselens_4b_s2_dev.jsonl"),
+            "--out", str(res / "promiselens_4b_s2_dev_failures.json"),
+        ])
+        s2_rep = json.loads((res / "promiselens_4b_s2_dev_report.json").read_text(encoding="utf-8"))
+        print("STAGE-2 DEV OVERALL:", json.dumps(s2_rep["overall"], indent=2), flush=True)
+        # Pick winner strictly on dev primary_macro_f1 (Run 1 raw strict was 0.7728)
+        if s2_rep["overall"]["primary_macro_f1"] >= 0.7728:
+            winner_dir = str(s2_dir)
+            winner_name = "s2"
+        print(f"SELECTED FINAL FROZEN CHECKPOINT ON DEV: {winner_name} ({winner_dir})", flush=True)
+
+    # ONE-TIME FROZEN TEST + CHALLENGE EVAL (winner + unmodified base for paired bootstrap CI!)
+    for sp_name, sp_path in [("test", test_p), ("challenge", chal_p)]:
+        run([
+            sys.executable, str(wd / "evaluation" / "colab_eval.py"),
+            "--model-id", "Qwen/Qwen3.5-4B", "--adapter-dir", winner_dir,
+            "--system-prompt", sys_p, "--input-jsonl", sp_path,
+            "--output-jsonl", str(res / f"promiselens_4b_{winner_name}_{sp_name}.jsonl"),
+            "--batch-size", "8", "--load-in-4bit", "--max-new-tokens", "320", "--embed-system-in-user",
+        ])
+        run([
+            sys.executable, str(wd / "evaluation" / "colab_eval.py"),
+            "--model-id", "Qwen/Qwen3.5-4B",
+            "--system-prompt", sys_p, "--input-jsonl", sp_path,
+            "--output-jsonl", str(res / f"base_qwen35_4b_zs_{sp_name}.jsonl"),
+            "--batch-size", "8", "--load-in-4bit", "--max-new-tokens", "320", "--embed-system-in-user",
+        ])
+        run([
+            sys.executable, str(wd / "evaluation" / "evaluate.py"),
+            "--gold", sp_path,
+            "--pred", str(res / f"promiselens_4b_{winner_name}_{sp_name}.jsonl"),
+            "--compare-baseline", str(res / f"base_qwen35_4b_zs_{sp_name}.jsonl"),
+            "--out", str(res / f"promiselens_4b_{winner_name}_{sp_name}_report.json"),
+        ])
+
+    shutil.make_archive(f"/kaggle/working/promiselens_{winner_name}_final_results", "zip", str(res))
+    shutil.make_archive(f"/kaggle/working/promiselens_{winner_name}_adapter", "zip", winner_dir)
+    print("ALL DONE! Exported results & winning adapter zip in /kaggle/working/", flush=True)
+
+
+if __name__ == "__main__":
+    main()
