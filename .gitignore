@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.zip
+*.tgz
+adapter_r1/
+release/
+kaggle_release/
+.env
