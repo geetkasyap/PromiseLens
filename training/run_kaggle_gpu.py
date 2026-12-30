@@ -24,17 +24,30 @@ def run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True)
 
 
+def _safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
+    dest_resolved = dest.resolve()
+    for member in tf.getmembers():
+        target = (dest_resolved / member.name).resolve()
+        if not str(target).startswith(str(dest_resolved)):
+            raise ValueError(f"Unsafe tar entry blocked: {member.name}")
+    tf.extractall(dest_resolved)
+
+
 def extract_and_remap(tgz_path: Path, raw_dir: Path, fixed_dir: Path) -> None:
+    if not tgz_path.exists():
+        raise FileNotFoundError(
+            f"Stage-1 archive not found: {tgz_path}. Download or supply the Adaption AutoScientist .tgz before running."
+        )
     raw_dir.mkdir(parents=True, exist_ok=True)
     try:
         with tarfile.open(tgz_path, "r:*") as tf:
-            tf.extractall(raw_dir)
+            _safe_extract_tar(tf, raw_dir)
     except tarfile.ReadError:
         import zstandard as zstd
         with tgz_path.open("rb") as fh:
             data = zstd.ZstdDecompressor().stream_reader(fh).read()
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
-            tf.extractall(raw_dir)
+            _safe_extract_tar(tf, raw_dir)
 
     cfg_path = next(raw_dir.rglob("adapter_config.json"))
     src = cfg_path.parent
@@ -78,14 +91,20 @@ def main() -> None:
 
     if not args.skip_stage2:
         s2_dir = wd / "adapter_s2"
+        train_v2_path = wd / "data" / "adaption_train_v2_2000.jsonl"
+        if not train_v2_path.exists():
+            raise FileNotFoundError(
+                f"Training prompt/completion file missing: {train_v2_path}. "
+                "Generate it first with `python data/generate_train_v2.py` before launching Stage 2."
+            )
         run([
             sys.executable, str(wd / "training" / "stage2_qlora_polish.py"),
             "--model-id", "Qwen/Qwen3.5-4B",
             "--adapter-in", str(r1_dir),
-            "--train-jsonl", str(wd / "data" / "adaption_train_v2_2000.jsonl"),
+            "--train-jsonl", str(train_v2_path),
             "--adapter-out", str(s2_dir),
             "--epochs", str(args.epochs),
-            "--lr", "3e-5", "--micro-batch", "2", "--grad-accum", "8", "--max-len", "1280",
+            "--lr", "3e-5", "--micro-batch", "1", "--grad-accum", "16", "--max-len", "1280",
         ])
         run([
             sys.executable, str(wd / "evaluation" / "colab_eval.py"),

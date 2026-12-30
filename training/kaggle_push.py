@@ -27,15 +27,19 @@ def main() -> None:
 
     # Copy model adapter files
     shutil.copytree(args.adapter_dir, out / "adapter")
-    # Copy docs + schemas + benchmark + train + eval + results + demo
-    for rel in ["README.md", "MODEL_CARD.md", "DATASET_CARD.md", "LICENSE"]:
-        shutil.copy2(args.root / rel, out / rel)
-    for folder in ["schema", "benchmark", "evaluation", "inference", "demo", "results"]:
-        shutil.copytree(
-            args.root / folder,
-            out / folder,
-            ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "_*"),
-        )
+    # Copy docs + schemas + benchmark + train + eval + results + demo + examples
+    for rel in ["README.md", "MODEL_CARD.md", "DATASET_CARD.md", "LICENSE", "RELEASE_MANIFEST.json"]:
+        src = args.root / rel
+        if src.exists():
+            shutil.copy2(src, out / rel)
+    for folder in ["schema", "benchmark", "evaluation", "inference", "demo", "results", "examples"]:
+        src_d = args.root / folder
+        if src_d.exists():
+            shutil.copytree(
+                src_d,
+                out / folder,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "_*"),
+            )
     # Include clean synthetic train splits (100% synthetic, zero PII)
     (out / "data").mkdir(exist_ok=True)
     for fn in ["generate_dataset.py", "generate_train_v2.py", "train.jsonl", "train_v2_2000.jsonl", "pilot_150.jsonl"]:

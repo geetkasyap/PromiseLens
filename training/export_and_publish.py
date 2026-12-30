@@ -11,11 +11,20 @@ import tarfile
 from pathlib import Path
 
 
+def _safe_extract_tar(tf: tarfile.TarFile, dest: Path) -> None:
+    dest_resolved = dest.resolve()
+    for member in tf.getmembers():
+        target = (dest_resolved / member.name).resolve()
+        if not str(target).startswith(str(dest_resolved)):
+            raise ValueError(f"Unsafe tar entry blocked: {member.name}")
+    tf.extractall(dest_resolved)
+
+
 def inspect_and_extract(archive_path: Path, extract_dir: Path) -> Path:
     extract_dir.mkdir(parents=True, exist_ok=True)
     try:
         with tarfile.open(archive_path, "r:*") as tf:
-            tf.extractall(extract_dir)
+            _safe_extract_tar(tf, extract_dir)
     except tarfile.ReadError:
         # Adaption AutoScientist exports .tgz archives compressed with Zstandard (tar.zst)
         import io
@@ -26,7 +35,7 @@ def inspect_and_extract(archive_path: Path, extract_dir: Path) -> Path:
             with dctx.stream_reader(fh) as reader:
                 data = reader.read()
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
-            tf.extractall(extract_dir)
+            _safe_extract_tar(tf, extract_dir)
     # Locate adapter_config.json (either root or nested directory)
     matches = list(extract_dir.rglob("adapter_config.json"))
     if not matches:
@@ -67,21 +76,32 @@ def remap_qwen35_peft_keys(adapter_dir: Path, fixed_dir: Path) -> Path:
     return fixed_dir
 
 
-def merge_lora(base_model_id: str, adapter_dir: Path, merged_dir: Path) -> None:
+def merge_lora(
+    base_model_id: str,
+    adapter_dir: Path,
+    merged_dir: Path,
+    *,
+    revision: str | None = None,
+    trust_remote_code: bool = False,
+) -> None:
+    """Merge LoRA into a high-precision base checkpoint (NEVER merge into a 4-bit quantized base)."""
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    print(f"Loading base model {base_model_id} on CPU/GPU for merge...")
+    print(f"Loading high-precision base model {base_model_id} (revision={revision}) on CPU/GPU for merge...")
     base = AutoModelForCausalLM.from_pretrained(
         base_model_id,
-        torch_dtype=torch.float16,
+        revision=revision,
+        dtype=torch.float16,
         device_map="auto" if torch.cuda.is_available() else "cpu",
-        trust_remote_code=True,
+        trust_remote_code=trust_remote_code,
     )
+    use_adapter_tok = (adapter_dir / "tokenizer.json").exists()
     tok = AutoTokenizer.from_pretrained(
-        adapter_dir if (adapter_dir / "tokenizer.json").exists() else base_model_id,
-        trust_remote_code=True,
+        str(adapter_dir) if use_adapter_tok else base_model_id,
+        revision=None if use_adapter_tok else revision,
+        trust_remote_code=trust_remote_code,
     )
     peft_model = PeftModel.from_pretrained(base, str(adapter_dir))
     merged = peft_model.merge_and_unload()

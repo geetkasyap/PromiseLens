@@ -1,0 +1,762 @@
+{
+  "splits": {
+    "train": {
+      "rows": 3200,
+      "within_split_dupes": 45,
+      "template_masked_overlap_with_train": null,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 3200
+      },
+      "message_counts": {
+        "1": 2387,
+        "2": 307,
+        "3": 304,
+        "4": 202
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 289,
+      "native_script_rate": 0.0903,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "eod": 145,
+        "eow": 128,
+        "evening": 128,
+        "morning": 123
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 1941,
+        "MARK_CLAIMED_COMPLETE": 192,
+        "MARK_BLOCKED": 59,
+        "UPDATE": 57,
+        "MARK_UNBLOCKED": 55,
+        "PROPOSE_UPDATE": 55,
+        "CANCEL": 54,
+        "CONFIRM_DELEGATION": 52,
+        "PROPOSE_DELEGATION": 51,
+        "CONFIRM_COMPLETE": 50
+      },
+      "missing_operations": [],
+      "past_exact_create_count": 11,
+      "past_exact_create_ids": [
+        "train_00091",
+        "train_00991",
+        "train_01089",
+        "train_01649",
+        "train_01679",
+        "train_01745",
+        "train_01918",
+        "train_01960",
+        "train_02115",
+        "train_02179",
+        "train_02735"
+      ],
+      "tomorrow_same_day_defect_count": 15,
+      "tomorrow_same_day_defects": [
+        {
+          "id": "train_00163",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_00256a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_00378",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_00833",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "train_00962",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_01163a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_01280a",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "train_01511",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "train_01620",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "train_01897a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_02255",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_02458",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_02512a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "train_02573",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "train_02585",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        }
+      ],
+      "missing_antecedent_count": 5,
+      "missing_antecedent_ids": [
+        "train_00776b",
+        "train_01113",
+        "train_01556b",
+        "train_01813",
+        "train_02354"
+      ],
+      "send_verb_heuristic_mismatch_count": 400,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "train_v2": {
+      "rows": 2000,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": null,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 2000
+      },
+      "message_counts": {
+        "1": 1543,
+        "2": 163,
+        "3": 203,
+        "4": 91
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 172,
+      "native_script_rate": 0.086,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "eow": 72,
+        "evening": 71,
+        "morning": 65,
+        "eod": 60
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 881,
+        "MARK_CLAIMED_COMPLETE": 92,
+        "CANCEL": 66,
+        "PROPOSE_DELEGATION": 62,
+        "CONFIRM_COMPLETE": 57,
+        "PROPOSE_UPDATE": 53,
+        "CONFIRM_DELEGATION": 52,
+        "UPDATE": 52,
+        "MARK_UNBLOCKED": 44,
+        "MARK_BLOCKED": 40
+      },
+      "missing_operations": [],
+      "past_exact_create_count": 3,
+      "past_exact_create_ids": [
+        "trainv2_01174",
+        "trainv2_01090",
+        "trainv2_00844"
+      ],
+      "tomorrow_same_day_defect_count": 17,
+      "tomorrow_same_day_defects": [
+        {
+          "id": "trainv2_01099",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_01680a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00161a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00333",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_00741",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00842",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00542a",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_00924",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00699a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_01496",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00921",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_00116",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_01797a",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_00464a",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_00810",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "trainv2_01756",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "trainv2_00146",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        }
+      ],
+      "missing_antecedent_count": 4,
+      "missing_antecedent_ids": [
+        "trainv2_00828",
+        "trainv2_00055b",
+        "trainv2_00415",
+        "trainv2_00100"
+      ],
+      "send_verb_heuristic_mismatch_count": 161,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "pilot_150": {
+      "rows": 150,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": 150,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 150
+      },
+      "message_counts": {
+        "1": 109,
+        "2": 9,
+        "3": 21,
+        "4": 11
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 13,
+      "native_script_rate": 0.0867,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "eow": 10,
+        "eod": 10,
+        "evening": 6,
+        "morning": 2
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 81,
+        "CANCEL": 10,
+        "MARK_CLAIMED_COMPLETE": 8,
+        "UPDATE": 4,
+        "MARK_UNBLOCKED": 3,
+        "CONFIRM_DELEGATION": 3,
+        "MARK_BLOCKED": 2,
+        "CONFIRM_COMPLETE": 2,
+        "PROPOSE_DELEGATION": 1,
+        "PROPOSE_UPDATE": 1
+      },
+      "missing_operations": [],
+      "past_exact_create_count": 1,
+      "past_exact_create_ids": [
+        "train_02179"
+      ],
+      "tomorrow_same_day_defect_count": 0,
+      "tomorrow_same_day_defects": [],
+      "missing_antecedent_count": 0,
+      "missing_antecedent_ids": [],
+      "send_verb_heuristic_mismatch_count": 25,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "dev": {
+      "rows": 360,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": 109,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 360
+      },
+      "message_counts": {
+        "1": 263,
+        "2": 32,
+        "3": 41,
+        "4": 24
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 35,
+      "native_script_rate": 0.0972,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "eod": 15,
+        "evening": 14,
+        "morning": 11,
+        "eow": 9
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 199,
+        "MARK_CLAIMED_COMPLETE": 23,
+        "PROPOSE_UPDATE": 12,
+        "PROPOSE_DELEGATION": 9,
+        "UPDATE": 9,
+        "CONFIRM_COMPLETE": 9,
+        "CONFIRM_DELEGATION": 8,
+        "MARK_UNBLOCKED": 7,
+        "MARK_BLOCKED": 6,
+        "CANCEL": 5
+      },
+      "missing_operations": [],
+      "past_exact_create_count": 0,
+      "past_exact_create_ids": [],
+      "tomorrow_same_day_defect_count": 2,
+      "tomorrow_same_day_defects": [
+        {
+          "id": "dev_00040a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "dev_00095a",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        }
+      ],
+      "missing_antecedent_count": 0,
+      "missing_antecedent_ids": [],
+      "send_verb_heuristic_mismatch_count": 35,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "test": {
+      "rows": 720,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": 226,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 720
+      },
+      "message_counts": {
+        "1": 546,
+        "2": 72,
+        "3": 66,
+        "4": 36
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 54,
+      "native_script_rate": 0.075,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "evening": 30,
+        "eow": 25,
+        "morning": 24,
+        "eod": 21
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 391,
+        "MARK_CLAIMED_COMPLETE": 36,
+        "PROPOSE_DELEGATION": 24,
+        "CONFIRM_DELEGATION": 24,
+        "UPDATE": 21,
+        "CONFIRM_COMPLETE": 20,
+        "PROPOSE_UPDATE": 19,
+        "CANCEL": 18,
+        "MARK_UNBLOCKED": 11,
+        "MARK_BLOCKED": 10
+      },
+      "missing_operations": [],
+      "past_exact_create_count": 1,
+      "past_exact_create_ids": [
+        "test_00559"
+      ],
+      "tomorrow_same_day_defect_count": 5,
+      "tomorrow_same_day_defects": [
+        {
+          "id": "test_00343",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "test_00442",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "test_00463",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "test_00488a",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        },
+        {
+          "id": "test_00555",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        }
+      ],
+      "missing_antecedent_count": 1,
+      "missing_antecedent_ids": [
+        "test_00607b"
+      ],
+      "send_verb_heuristic_mismatch_count": 76,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "challenge": {
+      "rows": 160,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": 58,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "3": 160
+      },
+      "message_counts": {
+        "1": 143,
+        "2": 7,
+        "3": 10
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 11,
+      "native_script_rate": 0.0688,
+      "distinct_dates": 8,
+      "date_range": [
+        "2026-12-19",
+        "2026-12-31"
+      ],
+      "due_windows": {
+        "evening": 9,
+        "eow": 7,
+        "eod": 7,
+        "morning": 7
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "night"
+      ],
+      "operations": {
+        "CREATE": 98,
+        "MARK_CLAIMED_COMPLETE": 9,
+        "CANCEL": 5,
+        "MARK_UNBLOCKED": 4,
+        "CONFIRM_COMPLETE": 4,
+        "PROPOSE_UPDATE": 4,
+        "CONFIRM_DELEGATION": 3,
+        "UPDATE": 3,
+        "PROPOSE_DELEGATION": 1
+      },
+      "missing_operations": [
+        "MARK_BLOCKED"
+      ],
+      "past_exact_create_count": 0,
+      "past_exact_create_ids": [],
+      "tomorrow_same_day_defect_count": 2,
+      "tomorrow_same_day_defects": [
+        {
+          "id": "challenge_00040",
+          "lang": "ml-en",
+          "tokens": [
+            "നാളെ"
+          ]
+        },
+        {
+          "id": "challenge_00139",
+          "lang": "kn-en",
+          "tokens": [
+            "ನಾಳೆ"
+          ]
+        }
+      ],
+      "missing_antecedent_count": 0,
+      "missing_antecedent_ids": [],
+      "send_verb_heuristic_mismatch_count": 27,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    },
+    "ood": {
+      "rows": 12,
+      "within_split_dupes": 0,
+      "template_masked_overlap_with_train": 0,
+      "current_user_ids": [
+        "u1"
+      ],
+      "participant_counts": {
+        "2": 11,
+        "3": 1
+      },
+      "message_counts": {
+        "1": 10,
+        "2": 2
+      },
+      "edited_messages": 0,
+      "same_owner_multi_event_rows": 0,
+      "native_script_rows": 0,
+      "native_script_rate": 0.0,
+      "distinct_dates": 1,
+      "date_range": [
+        "2026-12-20",
+        "2026-12-20"
+      ],
+      "due_windows": {
+        "morning": 2,
+        "night": 1
+      },
+      "missing_due_windows": [
+        "after_lunch",
+        "afternoon",
+        "eod",
+        "eow",
+        "evening"
+      ],
+      "operations": {
+        "CREATE": 6,
+        "PROPOSE_UPDATE": 1,
+        "MARK_CLAIMED_COMPLETE": 1,
+        "CONFIRM_COMPLETE": 1
+      },
+      "missing_operations": [
+        "CANCEL",
+        "CONFIRM_DELEGATION",
+        "MARK_BLOCKED",
+        "MARK_UNBLOCKED",
+        "PROPOSE_DELEGATION",
+        "UPDATE"
+      ],
+      "past_exact_create_count": 0,
+      "past_exact_create_ids": [],
+      "tomorrow_same_day_defect_count": 0,
+      "tomorrow_same_day_defects": [],
+      "missing_antecedent_count": 1,
+      "missing_antecedent_ids": [
+        "ood_10"
+      ],
+      "send_verb_heuristic_mismatch_count": 0,
+      "draft_2020_12_schema": {
+        "input_schema_errors": 0,
+        "output_schema_errors": 0
+      }
+    }
+  },
+  "cross_split_fingerprint_overlap": {
+    "train__train_v2": 41,
+    "train__pilot_150": 150
+  }
+}

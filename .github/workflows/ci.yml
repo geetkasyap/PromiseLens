@@ -1,0 +1,28 @@
+name: PromiseLens P0 Safety & Audit CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run P0 parser, policy, golden-case, and evaluator regression suite
+        run: python -m unittest discover -s tests -v
+      - name: Run hardened policy replay safety gate (0 conditional/stale/mixed mutations)
+        run: python evaluation/audit_replay.py --policy hardened --assert-safe
+      - name: Verify release manifest hashes (if adapter weights are present)
+        run: |
+          if [ -f release/adapter_s2/adapter_model.safetensors ]; then
+            python evaluation/verify_release.py --verify RELEASE_MANIFEST.json
+          else
+            echo "Adapter weights excluded from code repo; skipping binary hash verification."
+          fi
+      - name: Validate JSONL dataset schema compliance
+        run: python evaluation/validator.py benchmark/dev.jsonl benchmark/test.jsonl benchmark/challenge.jsonl benchmark/realworld_ood_probe.jsonl

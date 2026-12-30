@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "current_user_id": "u1",
+  "participants": [
+    { "id": "u1", "name": "Aarav" },
+    { "id": "u2", "name": "Priya" }
+  ],
+  "timezone": "Asia/Kolkata",
+  "channel": "whatsapp",
+  "messages": [
+    {
+      "id": "m1",
+      "speaker_id": "u2",
+      "timestamp": "2026-12-19T10:00:00+05:30",
+      "text": "Can you send the performance report?"
+    },
+    {
+      "id": "m2",
+      "speaker_id": "u1",
+      "timestamp": "2026-12-19T10:01:00+05:30",
+      "text": "Haan, 3 PM tak send chestha."
+    }
+  ],
+  "existing_commitments": []
+}

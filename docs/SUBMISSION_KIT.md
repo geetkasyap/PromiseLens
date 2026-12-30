@@ -1,41 +1,37 @@
-# PromiseLens-4B-MX — Final Submission & Release Kit
+# PromiseLens-4B-MX — Submission & Release Kit (Audit-Aligned v2)
 
-## 1. HackCulture / Showcase Submission Copy
+> **Status note:** All headline metrics below reproduce directly from `results/final_test/` via `evaluation/audit_replay.py`. **Honest readiness status:** Pilot with explicit user confirmation only — automatic alarms and lifecycle mutations remain disabled pending P1 (fluent-speaker holdout) and P2 (base load + GGUF/llama.cpp parity + hardware benchmarking) exit gates.
+
+## 1. Showcase Summary Copy
 - **Project Title:** `PromiseLens-4B-MX: Open-Weight Multilingual & Code-Mixed Commitment-State Reasoning`
 - **Tagline:** *Your words become your reminders.*
 - **Short Description:**
-  PromiseLens-4B-MX is a specialized open-weight 4B language model (`Qwen/Qwen3.5-4B`, Apache 2.0) that converts ordinary multilingual and code-mixed conversations across **9 language groups & 8 scripts** (English, Hindi/Hinglish, Telugu/Teluglish, Tamil/Tanglish, Kannada/Kanglish, Malayalam/Manglish, Spanish/Spanglish, Arabic/Arabizi, plus Marathi/Bengali/French/Indonesian/Portuguese) directly into strict, schema-validated JSON commitment lifecycle events (`schema_version: "1.0"`)—with **no translation hop**. It handles ownership attribution, non-hallucinated temporal ambiguity (including Hindi `kal`), all 10 lifecycle operations, conditional vs. tentative nuance, cross-platform updates, and prompt-injection defense. Built with a two-stage pipeline (**Stage 1:** Adaption AutoScientist H100 `571dd732`, after catching `-8.0%` schema drift in auto-enhanced completions; **Stage 2:** targeted QLoRA polish on `2,000` zero-leakage error-driven rows) and evaluated on **PromiseBench-MX-v1**, PromiseLens-4B-MX jumped from `0.0000` → **`0.9977` Macro-F1** on frozen `test.jsonl` (`n=720`, paired Δ **`+0.9976`, 95% CI `[0.9965, 0.9986]`**, `0.00%` false reminders, `100%` JSON/schema validity, worst language `ar-en: 0.9896`), **`1.0000` Macro-F1** on `challenge.jsonl` (`n=160`), and **`0.9773` Macro-F1** (`44.44%` strict exact-match) on 12 template-free hand-authored real-world WhatsApp/Slack/Teams/Email messages.
+  PromiseLens-4B-MX is a specialized open-weight 4B PEFT adapter (`Qwen/Qwen3.5-4B`, Apache 2.0, `84.9M` LoRA params) that converts multilingual and code-mixed conversations across **9 language groups** (English, Hindi/Hinglish, Telugu/Teluglish, Tamil/Tanglish, Kannada/Kanglish, Malayalam/Manglish, Spanish/Spanglish, Arabic/Arabizi, plus Marathi/Bengali/French/Indonesian/Portuguese) directly into strict, schema-validated JSON commitment lifecycle events (`schema_version: "1.0"`). Paired with a fail-closed deterministic policy engine (`inference/scheduler.py`, `2.0.0-failclosed`, `lead_minutes=10`), it separates meaning extraction from state, authority, time arithmetic, and scheduling—eliminating conditional alarms, stale post-cutoff triggers, and mixed review/mutation signals. On synthetic **PromiseBench-MX-v1** frozen `test.jsonl` (`n=720`), it jumped from `0.0000` (46.11% schema-valid empty outputs) to **`0.9977` Macro-F1** (`541/574` event exact, `687/720` perfect rows, `0/158` false reminders, worst macro-F1 `ar-en: 0.9896`, worst event match `kn-en: 84.4%`). On `12` template-free hand-authored chats, it scored **`0.9773` Macro-F1** and **`4/9` (`44.44%`, Wilson 95% CI `[0.19, 0.73]`)** strict event exact-match—clearly showing why user confirmation and a larger real-world holdout come before automation.
 
-## 2. LinkedIn Post Draft (100% Verified Final Numbers!)
+## 2. Updated LinkedIn Draft (Audit-Honest Numbers!)
 > Humans don't make promises in textbook English. They type:
 > *"Haan, 3 PM tak send chestha."*
 > *"repu poddhuna share chestha, kani Ravi approve chesthe ne"*
 > *"Oye, te parece si pasamos la demo al lunes a las 16:00?"*
 >
-> Introducing **PromiseLens-4B-MX** — an open-weight 4B language model (`Qwen/Qwen3.5-4B`, Apache 2.0) built for **multilingual & code-mixed human commitment-state reasoning** ("Your words become your reminders").
+> Introducing **PromiseLens-4B-MX** — an open-weight 4B LoRA adapter (`Qwen/Qwen3.5-4B`, Apache 2.0) built for **multilingual & code-mixed commitment-state reasoning**, paired with a **fail-closed deterministic policy engine** (*"Your words become your reminders"*).
 >
-> **How it was built (and what actually mattered):**
-> • **Stage 1 — Adaption AutoScientist (1× H100 80GB):** Trained LoRA (`r=64`, `alpha=128`, 4 epochs) on `3,200` state-first synthetic examples (`eval_loss: 0.036 → 0.011`). Auditing Adaption's auto-enhanced completions caught a `-8.0%` quality drop and silent JSON key drift — so I kept the verified original labels.
-> • **Stage 2 — Error-Driven QLoRA Refinement:** Fixed every failure from Stage 1 (`0.7728` raw Macro-F1, `22.8%` false reminders, missing trailing `}`) using `2,000` zero-leakage targeted rows (`loss: 0.025 → 0.00045`).
-> • **PEFT Compatibility Fix:** Caught and fixed Adaption's `tar.zst` archive + `model.language_model.layers.*` key mismatch so anyone can load the adapter with zero warnings.
+> **What we built (and what our own readiness audit caught & fixed):**
+> • **Stage 1 — Adaption AutoScientist (1× H100 80GB):** Trained LoRA (`r=64`, `alpha=128`, 4 epochs) on `3,200` state-first synthetic rows (`eval_loss: 0.036 → 0.011`), after catching `-8.0%` quality drift in auto-enhanced completions.
+> • **Stage 2 — Error-Driven QLoRA Refinement (T4):** Fixed Stage 1's missing trailing `}`, schema errors, and `22.8%` false reminders using `2,000` targeted rows (`loss: 0.025 → 0.00045`).
+> • **Independent Readiness Audit & P0 Hardening:** Found that even a `0.9977` macro-F1 model still needed software safety — our v1 scheduler fired `18` conditional alarms and `1` stale EOD trigger on `test.jsonl`, and `41` synthetic v1 rows had hardcoded native-script `ನಾಳೆ`/`നാളെ` ("tomorrow") date contradictions! Every P0 runtime/parser/policy defect is now closed with regression tests & CI.
 >
-> **Verified Results on PromiseBench-MX-v1 (vs. unmodified `Qwen/Qwen3.5-4B`):**
-> • **Frozen `test.jsonl` (`n=720`, unseen domains):**
->   – Primary Macro-F1: `0.0000` → **`0.9977`** (95% CI: **`[+0.9965, +0.9986]`**)
->   – Event Micro-F1: **`0.9841`** | Exact-Match E2E: **`94.25%`**
->   – JSON / Schema Validity: **`100.0%` / `100.0%`**
->   – False Reminders: **`0.00%` (`0/158`)** | Prompt-Injection Resistance: **`97.73%` (`43/44`)**
->   – All 9 language groups ≥ **`0.9896`** Macro-F1 (`ar-en` lowest)
-> • **`challenge.jsonl` (`n=160`):** **`1.0000` Macro-F1** (`94.66%` exact-match E2E)
-> • **Honest template-free OOD probe (`n=12` messy real-world chats):** **`0.9773` Macro-F1**, **`0%` false reminders**, **`44.44%` strict exact-match** — surfacing real synthetic-prior gaps (`te-en` timing, unseen `"night"` window, colloquial `"dekh lunga"`) as clear next steps!
+> **Verified Results on PromiseBench-MX-v1:**
+> • **Frozen `test.jsonl` (`n=720`, synthetic):** Macro-F1 `0.0000 → 0.9977` | Event exact `541/574 (94.25%)` | Perfect rows `687/720` | False reminders `0/158` (`95%` upper bound `1.88%`)
+> • **`challenge.jsonl` (`n=160`, synthetic):** Macro-F1 `1.0000` | Event exact `124/131 (94.66%)`
+> • **Hand-authored OOD probe (`n=12`):** Macro-F1 `0.9773` | Event exact `4/9 (44.44%, CI [19%, 73%])` | `0/3` false reminders
 >
-> Privacy-first by design: deterministic local reminder scheduling, zero auto-replies, zero read-receipt mutation.
+> **Next milestone:** Fluent-speaker independent holdout, pinned GGUF/`llama.cpp` parity, and real Windows laptop latency/battery benchmarks before any auto-alarm rollout.
 >
-> 🔗 Hugging Face: `[HF_URL]`
-> 🔗 Kaggle: `[KAGGLE_URL]`
-> 🔗 GitHub: `[GH_URL]`
->
-> #AdaptiveIntelligence #Adaption #HackCulture #OpenSourceAI #MultilingualNLP #FineTuning #LLM #PromiseLens
+> 🔗 Raw Release Archive (GitHub LFS): `https://github.com/geetkasyap/PromiseLens_TotalRawData`
+> 🔗 Main Code Repo: `[VERIFY_BEFORE_POSTING: https://github.com/geetkasyap/PromiseLens]`
+> 🔗 Hugging Face: `[VERIFY_BEFORE_POSTING: HF URL]`
+> 🔗 Kaggle: `[VERIFY_BEFORE_POSTING: Kaggle URL]`
 
 ## 3. Verified Final Credit Ledger (Adaption)
 | Step | Resource | Estimated | Actual Deducted | Remaining |

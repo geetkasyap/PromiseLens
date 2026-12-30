@@ -4,12 +4,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+except ImportError:  # pragma: no cover
+    ZoneInfo = None  # type: ignore[assignment]
+    ZoneInfoNotFoundError = Exception  # type: ignore[assignment]
 
 SCHEMA_DIR = Path(__file__).resolve().parent.parent / "schema"
 ONTOLOGY = json.loads((SCHEMA_DIR / "ontology.json").read_text(encoding="utf-8"))
@@ -24,6 +31,12 @@ VALID_WINDOWS = {"morning", "afternoon", "evening", "night", "after_lunch", "eod
 
 ISO_DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# Fail-closed resource guards against malformed or adversarial payloads
+MAX_RAW_OUTPUT_BYTES = 65_536
+MAX_INPUT_BYTES = 262_144
+MAX_JSON_DEPTH = 32
+MAX_EVENTS_PER_OUTPUT = 64
 
 EVENT_REQUIRED_KEYS = {
     "operation",
@@ -41,29 +54,135 @@ EVENT_REQUIRED_KEYS = {
 DUE_REQUIRED_KEYS = {"kind", "datetime", "date", "window", "expression", "timezone"}
 
 
-def parse_strict_json(raw: str) -> tuple[Any | None, str | None]:
-    """Strict JSON parse: rejects markdown fences, leading prose, or trailing garbage."""
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate_json_key:{k}")
+        obj[k] = v
+    return obj
+
+
+def _reject_nonfinite(token: str) -> Any:
+    raise ValueError(f"nonfinite_json_number:{token}")
+
+
+def _check_json_depth(val: Any, max_depth: int = MAX_JSON_DEPTH) -> bool:
+    stack: list[tuple[Any, int]] = [(val, 0)]
+    while stack:
+        cur, d = stack.pop()
+        if d > max_depth:
+            return False
+        if isinstance(cur, float) and not math.isfinite(cur):
+            return False
+        if isinstance(cur, dict):
+            for v in cur.values():
+                stack.append((v, d + 1))
+        elif isinstance(cur, list):
+            for v in cur:
+                stack.append((v, d + 1))
+    return True
+
+
+def _is_hashable_str(val: Any) -> bool:
+    return isinstance(val, str) and bool(val)
+
+
+def validate_timezone_name(tz_name: str) -> str | None:
+    """Return error string if timezone name is invalid/unknown, else None."""
+    if not isinstance(tz_name, str) or not tz_name.strip():
+        return "empty_timezone"
+    if tz_name in {"UTC", "Z"}:
+        return None
+    if ZoneInfo is not None:
+        try:
+            ZoneInfo(tz_name)
+            return None
+        except (ZoneInfoNotFoundError, ValueError):
+            return f"unknown_timezone:{tz_name!r}"
+    # Fallback syntax check only if zoneinfo is unavailable
+    if not re.match(r"^[A-Za-z_]+(?:/[A-Za-z0-9_+\-]+)+$", tz_name):
+        return f"invalid_timezone_format:{tz_name!r}"
+    return None
+
+
+def check_datetime_tz_consistency(dt_str: str, tz_name: str | None) -> tuple[bool, list[str]]:
+    """Parse ISO-8601 datetime with offset and detect offset mismatch, DST fold, or DST gap."""
+    flags: list[str] = []
+    if not isinstance(dt_str, str) or not ISO_DT_RE.match(dt_str):
+        return False, ["invalid_iso_datetime"]
+    try:
+        dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
+    except ValueError:
+        return False, ["unparseable_iso_datetime"]
+    if dt.tzinfo is None:
+        return False, ["missing_tz_offset"]
+    if tz_name and ZoneInfo is not None:
+        tz_err = validate_timezone_name(tz_name)
+        if tz_err is not None:
+            return False, [tz_err]
+        zi = timezone.utc if tz_name in {"UTC", "Z"} else ZoneInfo(tz_name)
+        naive = dt.replace(tzinfo=None)
+        dt_f0 = naive.replace(tzinfo=zi, fold=0)
+        dt_f1 = naive.replace(tzinfo=zi, fold=1)
+        off0 = dt_f0.utcoffset()
+        off1 = dt_f1.utcoffset()
+        # DST gap check (non-existent local time): round-trip through UTC changes wall clock
+        rt0 = dt_f0.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
+        rt1 = dt_f1.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
+        if rt0 != naive and rt1 != naive:
+            flags.append("dst_nonexistent_local_time")
+        elif off0 != off1 and dt_f0.astimezone(timezone.utc) != dt_f1.astimezone(timezone.utc):
+            flags.append("dst_ambiguous_fold_time")
+        expected_off = dt.astimezone(zi).utcoffset()
+        if dt.utcoffset() != expected_off:
+            flags.append(f"timezone_offset_mismatch:got={dt.utcoffset()},expected={expected_off}")
+    return True, flags
+
+
+def parse_strict_json(raw: str, max_bytes: int = MAX_RAW_OUTPUT_BYTES) -> tuple[Any | None, str | None]:
+    """Strict JSON parse: rejects fences, prose, duplicate keys, NaN/Inf, deep nesting, oversized input."""
     if not isinstance(raw, str):
         return None, "output_not_string"
+    if len(raw.encode("utf-8", errors="replace")) > max_bytes:
+        return None, f"payload_too_large:>{max_bytes}_bytes"
     stripped = raw.strip()
     if not stripped:
         return None, "empty_output"
     if stripped.startswith("```") or not stripped.startswith("{") or not stripped.endswith("}"):
         return None, "non_raw_json_or_fence"
     try:
-        obj = json.loads(stripped)
-    except json.JSONDecodeError as exc:
-        return None, f"json_decode_error: {exc.msg}"
+        obj = json.loads(
+            stripped,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_nonfinite,
+        )
+    except ValueError as exc:
+        msg = str(exc)
+        if msg.startswith(("duplicate_json_key:", "nonfinite_json_number:")):
+            return None, msg
+        return None, f"json_decode_error: {getattr(exc, 'msg', msg)}"
+    except RecursionError:
+        return None, "json_nesting_too_deep"
     if not isinstance(obj, dict):
         return None, "top_level_not_object"
+    if not _check_json_depth(obj, MAX_JSON_DEPTH):
+        return None, "json_depth_or_nonfinite_exceeded"
     return obj, None
 
 
-def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> list[str]:
-    """Return list of validation error strings (empty list means valid)."""
+def validate_output(
+    output: Any,
+    input_obj: dict[str, Any] | None = None,
+    *,
+    strict_timezone: bool = False,
+) -> list[str]:
+    """Return list of validation error strings (empty list means valid). Never crashes on malformed types."""
     errors: list[str] = []
     if not isinstance(output, dict):
         return ["output must be a JSON object"]
+    if not _check_json_depth(output, MAX_JSON_DEPTH):
+        return ["output exceeds maximum nesting depth or contains non-finite numbers"]
     if set(output.keys()) != {"schema_version", "events"}:
         extra = set(output.keys()) - {"schema_version", "events"}
         missing = {"schema_version", "events"} - set(output.keys())
@@ -77,14 +196,31 @@ def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> lis
     if not isinstance(events, list):
         errors.append("events must be a list")
         return errors
+    if len(events) > MAX_EVENTS_PER_OUTPUT:
+        errors.append(f"events exceeds max count {MAX_EVENTS_PER_OUTPUT}: got {len(events)}")
+        return errors
 
     participant_ids: set[str] | None = None
     msg_ids: set[str] | None = None
     existing_map: dict[str, dict[str, Any]] | None = None
     if input_obj is not None:
-        participant_ids = {p["id"] for p in input_obj.get("participants", [])}
-        msg_ids = {m["id"] for m in input_obj.get("messages", [])}
-        existing_map = {c["id"]: c for c in input_obj.get("existing_commitments", [])}
+        if not isinstance(input_obj, dict):
+            return ["input_obj must be a JSON object"]
+        raw_parts = input_obj.get("participants", [])
+        if isinstance(raw_parts, list):
+            participant_ids = {
+                p["id"] for p in raw_parts if isinstance(p, dict) and _is_hashable_str(p.get("id"))
+            }
+        raw_msgs = input_obj.get("messages", [])
+        if isinstance(raw_msgs, list):
+            msg_ids = {
+                m["id"] for m in raw_msgs if isinstance(m, dict) and _is_hashable_str(m.get("id"))
+            }
+        raw_existing = input_obj.get("existing_commitments", [])
+        if isinstance(raw_existing, list):
+            existing_map = {
+                c["id"]: c for c in raw_existing if isinstance(c, dict) and _is_hashable_str(c.get("id"))
+            }
 
     seen_non_create_targets: set[tuple[str, str]] = set()
     for idx, ev in enumerate(events):
@@ -101,40 +237,46 @@ def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> lis
             errors.append(f"{prefix} unexpected keys: {sorted(extra)}")
 
         op = ev.get("operation")
-        if op not in VALID_OPS:
+        op_valid = isinstance(op, str) and op in VALID_OPS
+        if not op_valid:
             errors.append(f"{prefix}.operation invalid: {op!r}")
 
         target_id = ev.get("target_commitment_id")
-        if op == "CREATE":
+        state = ev.get("state")
+        state_str = state if isinstance(state, str) else None
+        if op_valid and op == "CREATE":
             if target_id is not None:
                 errors.append(f"{prefix}.target_commitment_id must be null for CREATE")
-        elif op in VALID_OPS:
-            if not isinstance(target_id, str) or not target_id:
+        elif op_valid:
+            if not _is_hashable_str(target_id):
                 errors.append(f"{prefix}.target_commitment_id required string for {op}")
             elif existing_map is not None:
                 if target_id not in existing_map:
                     errors.append(f"{prefix}.target_commitment_id invented/missing: {target_id!r}")
                 else:
                     prev_state = existing_map[target_id].get("state")
-                    new_state = ev.get("state")
-                    if prev_state in VALID_TRANSITIONS and new_state not in VALID_TRANSITIONS[prev_state]:
+                    if (
+                        isinstance(prev_state, str)
+                        and prev_state in VALID_TRANSITIONS
+                        and state_str not in VALID_TRANSITIONS[prev_state]
+                    ):
                         errors.append(
-                            f"{prefix} invalid state transition {prev_state} -> {new_state} for {target_id}"
+                            f"{prefix} invalid state transition {prev_state} -> {state!r} for {target_id}"
                         )
-            if isinstance(target_id, str):
+            if isinstance(op, str) and _is_hashable_str(target_id):
                 pair = (op, target_id)
                 if pair in seen_non_create_targets:
                     errors.append(f"{prefix} duplicate operation {op} on {target_id}")
                 seen_non_create_targets.add(pair)
 
         owner_id = ev.get("owner_id")
-        if not isinstance(owner_id, str) or not owner_id:
+        if not _is_hashable_str(owner_id):
             errors.append(f"{prefix}.owner_id must be non-empty string")
         elif participant_ids is not None and owner_id not in participant_ids:
             errors.append(f"{prefix}.owner_id unknown participant: {owner_id!r}")
 
         recips = ev.get("recipient_ids")
-        if not isinstance(recips, list) or not all(isinstance(r, str) and r for r in recips):
+        if not isinstance(recips, list) or not all(_is_hashable_str(r) for r in recips):
             errors.append(f"{prefix}.recipient_ids must be list of non-empty strings")
         else:
             if len(recips) != len(set(recips)):
@@ -149,25 +291,25 @@ def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> lis
             errors.append(f"{prefix}.task must be 2..200 chars")
 
         ctype = ev.get("commitment_type")
-        if ctype not in VALID_TYPES:
+        ctype_valid = isinstance(ctype, str) and ctype in VALID_TYPES
+        if not ctype_valid:
             errors.append(f"{prefix}.commitment_type invalid: {ctype!r}")
 
-        state = ev.get("state")
-        if state not in VALID_STATES:
+        if state_str is None or state_str not in VALID_STATES:
             errors.append(f"{prefix}.state invalid: {state!r}")
-        elif op in VALID_OP_STATES and state not in VALID_OP_STATES[op]:
-            errors.append(f"{prefix}.state {state!r} invalid for operation {op!r}")
+        elif op_valid and op in VALID_OP_STATES and state_str not in VALID_OP_STATES[op]:
+            errors.append(f"{prefix}.state {state_str!r} invalid for operation {op!r}")
 
         conds = ev.get("conditions")
         if not isinstance(conds, list) or not all(isinstance(c, str) and c.strip() for c in conds):
             errors.append(f"{prefix}.conditions must be list of non-empty strings")
-        elif op == "CREATE" and ctype == "CONDITIONAL" and len(conds) == 0:
+        elif op_valid and op == "CREATE" and ctype == "CONDITIONAL" and len(conds) == 0:
             errors.append(f"{prefix}.conditions cannot be empty when CREATE commitment_type=CONDITIONAL")
-        elif op == "CREATE" and ctype == "CONDITIONAL" and state != "CONDITIONAL":
+        elif op_valid and op == "CREATE" and ctype == "CONDITIONAL" and state_str != "CONDITIONAL":
             errors.append(f"{prefix}.state must be CONDITIONAL for CREATE with commitment_type=CONDITIONAL")
 
         ev_ids = ev.get("evidence_message_ids")
-        if not isinstance(ev_ids, list) or len(ev_ids) == 0 or not all(isinstance(m, str) and m for m in ev_ids):
+        if not isinstance(ev_ids, list) or len(ev_ids) == 0 or not all(_is_hashable_str(m) for m in ev_ids):
             errors.append(f"{prefix}.evidence_message_ids must be non-empty list of strings")
         else:
             if len(ev_ids) != len(set(ev_ids)):
@@ -177,7 +319,8 @@ def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> lis
                 if unknown:
                     errors.append(f"{prefix}.evidence_message_ids unknown messages: {sorted(unknown)}")
 
-        if not isinstance(ev.get("review_required"), bool):
+        review_flag = ev.get("review_required")
+        if not isinstance(review_flag, bool):
             errors.append(f"{prefix}.review_required must be boolean")
 
         due = ev.get("due")
@@ -193,44 +336,75 @@ def validate_output(output: Any, input_obj: dict[str, Any] | None = None) -> lis
             win = due.get("window")
             expr = due.get("expression")
             tz = due.get("timezone")
-            if kind not in VALID_DUE_KINDS:
+            kind_valid = isinstance(kind, str) and kind in VALID_DUE_KINDS
+            if not kind_valid:
                 errors.append(f"{prefix}.due.kind invalid: {kind!r}")
-            if win not in VALID_WINDOWS:
+            if win is not None and (not isinstance(win, str) or win not in VALID_WINDOWS):
                 errors.append(f"{prefix}.due.window invalid: {win!r}")
             if expr is not None and not isinstance(expr, str):
                 errors.append(f"{prefix}.due.expression must be string or null")
             if tz is not None and not isinstance(tz, str):
                 errors.append(f"{prefix}.due.timezone must be string or null")
-            if kind == "EXACT":
+            elif tz is not None and strict_timezone:
+                tz_err = validate_timezone_name(tz)
+                if tz_err is not None:
+                    errors.append(f"{prefix}.due.timezone invalid: {tz_err}")
+            if kind_valid and kind == "EXACT":
                 if not isinstance(dt, str) or not ISO_DT_RE.match(dt):
                     errors.append(f"{prefix}.due.datetime must be ISO-8601 with offset for EXACT")
                 else:
-                    try:
-                        datetime.fromisoformat(dt.replace("Z", "+00:00"))
-                    except ValueError:
-                        errors.append(f"{prefix}.due.datetime unparseable: {dt!r}")
+                    ok_dt, dt_flags = check_datetime_tz_consistency(dt, tz if strict_timezone else None)
+                    if not ok_dt:
+                        errors.append(f"{prefix}.due.datetime invalid: {dt_flags[0]} ({dt!r})")
+                    elif strict_timezone and any(f.startswith("timezone_offset_mismatch") for f in dt_flags):
+                        errors.append(f"{prefix}.due.datetime {dt_flags[0]}")
                 if tz is None:
                     errors.append(f"{prefix}.due.timezone should be non-null for EXACT")
-            elif kind == "DATE_ONLY":
+            elif kind_valid and kind == "DATE_ONLY":
                 if dt is not None:
                     errors.append(f"{prefix}.due.datetime must be null for DATE_ONLY")
                 if not isinstance(d, str) or not ISO_DATE_RE.match(d):
                     errors.append(f"{prefix}.due.date must be YYYY-MM-DD for DATE_ONLY")
-            elif kind == "TIME_WINDOW":
+                else:
+                    try:
+                        datetime.strptime(d, "%Y-%m-%d")
+                    except ValueError:
+                        errors.append(f"{prefix}.due.date invalid calendar date: {d!r}")
+            elif kind_valid and kind == "TIME_WINDOW":
                 if dt is not None:
                     errors.append(f"{prefix}.due.datetime must be null for TIME_WINDOW")
-                if win is None:
+                if not isinstance(win, str) or win is None:
                     errors.append(f"{prefix}.due.window must be non-null for TIME_WINDOW")
-                if d is not None and (not isinstance(d, str) or not ISO_DATE_RE.match(d)):
-                    errors.append(f"{prefix}.due.date must be YYYY-MM-DD or null for TIME_WINDOW")
-            elif kind in {"RELATIVE_EVENT", "UNSPECIFIED", "AMBIGUOUS"}:
+                if d is not None:
+                    if not isinstance(d, str) or not ISO_DATE_RE.match(d):
+                        errors.append(f"{prefix}.due.date must be YYYY-MM-DD or null for TIME_WINDOW")
+                    else:
+                        try:
+                            datetime.strptime(d, "%Y-%m-%d")
+                        except ValueError:
+                            errors.append(f"{prefix}.due.date invalid calendar date: {d!r}")
+            elif kind_valid and kind in {"RELATIVE_EVENT", "UNSPECIFIED", "AMBIGUOUS"}:
                 if dt is not None:
                     errors.append(f"{prefix}.due.datetime must be null for {kind}")
-            if kind == "AMBIGUOUS" and ev.get("review_required") is False:
-                # Soft policy check: ambiguous deadlines should require review
+            if kind_valid and kind == "AMBIGUOUS" and review_flag is False:
                 errors.append(f"{prefix}: due.kind=AMBIGUOUS requires review_required=true")
 
     return errors
+
+
+def parse_and_validate(
+    raw: str,
+    input_obj: dict[str, Any] | None = None,
+    *,
+    strict_timezone: bool = False,
+    max_bytes: int = MAX_RAW_OUTPUT_BYTES,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Combined fail-closed parse + schema/ontology validation."""
+    obj, perr = parse_strict_json(raw, max_bytes=max_bytes)
+    if perr is not None or obj is None:
+        return None, [perr or "parse_failed"]
+    errs = validate_output(obj, input_obj, strict_timezone=strict_timezone)
+    return (obj, []) if not errs else (None, errs)
 
 
 def _conv_fingerprint(input_obj: dict[str, Any]) -> str:

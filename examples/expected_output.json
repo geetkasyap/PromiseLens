@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "events": [
+    {
+      "operation": "CREATE",
+      "target_commitment_id": null,
+      "owner_id": "u1",
+      "recipient_ids": ["u2"],
+      "task": "Send the performance report",
+      "commitment_type": "FIRM",
+      "state": "PENDING",
+      "due": {
+        "kind": "EXACT",
+        "datetime": "2026-12-19T15:00:00+05:30",
+        "date": "2026-12-19",
+        "window": null,
+        "expression": "3 PM",
+        "timezone": "Asia/Kolkata"
+      },
+      "conditions": [],
+      "evidence_message_ids": ["m1", "m2"],
+      "review_required": false
+    }
+  ]
+}
