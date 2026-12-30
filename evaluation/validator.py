@@ -217,17 +217,61 @@ def validate_input(input_obj: Any, *, strict_timezone: bool = True) -> list[str]
     if not isinstance(existing, list):
         errors.append("input.existing_commitments must be list")
     else:
+        allowed_existing_keys = {
+            "id", "owner_id", "recipient_ids", "task", "commitment_type",
+            "state", "due", "conditions", "source_channel",
+        }
         seen_cids: set[str] = set()
         for i, c in enumerate(existing):
+            prefix = f"input.existing_commitments[{i}]"
             if not isinstance(c, dict) or not _is_hashable_str(c.get("id")):
-                errors.append(f"input.existing_commitments[{i}].id must be non-empty string")
+                errors.append(f"{prefix}.id must be non-empty string")
                 continue
             cid = c["id"]
             if cid in seen_cids:
                 errors.append(f"input.existing_commitments duplicate id: {cid!r}")
             seen_cids.add(cid)
-            if "revision" in c and (isinstance(c["revision"], bool) or not isinstance(c["revision"], int) or c["revision"] < 0):
-                errors.append(f"input.existing_commitments[{i}].revision must be non-negative int")
+            extra_ck = set(c.keys()) - allowed_existing_keys
+            if extra_ck:
+                errors.append(f"{prefix} unexpected keys (put revisions in local_context): {sorted(extra_ck)}")
+            c_owner = c.get("owner_id")
+            if not _is_hashable_str(c_owner):
+                errors.append(f"{prefix}.owner_id must be non-empty string")
+            elif part_ids and c_owner not in part_ids:
+                errors.append(f"{prefix}.owner_id unknown participant: {c_owner!r}")
+            c_recips = c.get("recipient_ids")
+            if not isinstance(c_recips, list) or not all(_is_hashable_str(r) for r in c_recips):
+                errors.append(f"{prefix}.recipient_ids must be list of non-empty strings")
+            elif part_ids:
+                unk = set(c_recips) - part_ids
+                if unk:
+                    errors.append(f"{prefix}.recipient_ids unknown participants: {sorted(unk)}")
+            if not isinstance(c.get("task"), str) or not (2 <= len(c["task"].strip()) <= 200):
+                errors.append(f"{prefix}.task must be 2..200 chars")
+            c_type = c.get("commitment_type")
+            if not isinstance(c_type, str) or c_type not in VALID_TYPES:
+                errors.append(f"{prefix}.commitment_type invalid: {c_type!r}")
+            c_state = c.get("state")
+            if not isinstance(c_state, str) or c_state not in VALID_STATES:
+                errors.append(f"{prefix}.state invalid: {c_state!r}")
+            c_conds = c.get("conditions")
+            if not isinstance(c_conds, list) or not all(isinstance(x, str) and x.strip() for x in c_conds):
+                errors.append(f"{prefix}.conditions must be list of non-empty strings")
+            c_due = c.get("due")
+            if not isinstance(c_due, dict) or set(c_due.keys()) != DUE_REQUIRED_KEYS:
+                errors.append(f"{prefix}.due must be object with keys {sorted(DUE_REQUIRED_KEYS)}")
+            else:
+                dk = c_due.get("kind")
+                if not isinstance(dk, str) or dk not in VALID_DUE_KINDS:
+                    errors.append(f"{prefix}.due.kind invalid: {dk!r}")
+                if c_due.get("datetime") is not None:
+                    ok_cd, cd_flags = check_datetime_tz_consistency(c_due["datetime"], None)
+                    if not ok_cd:
+                        errors.append(f"{prefix}.due.datetime invalid: {cd_flags[0]}")
+                if c_due.get("timezone") is not None and strict_timezone and isinstance(c_due.get("timezone"), str):
+                    tz_e = validate_timezone_name(c_due["timezone"])
+                    if tz_e is not None:
+                        errors.append(f"{prefix}.due.timezone invalid: {tz_e}")
 
     trusted = input_obj.get("trusted_evidence")
     if trusted is not None:

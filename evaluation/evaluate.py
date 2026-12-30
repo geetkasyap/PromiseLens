@@ -707,10 +707,16 @@ def main() -> int:
     parser.add_argument("--compare-baseline", type=Path, default=None, help="Optional baseline predictions JSONL for paired bootstrap CI")
     parser.add_argument("--strict-audit", action="store_true", help="Include audit-grade v2 diagnostics (independent owner, Wilson CIs, injection breakdown, stop_reason)")
     parser.add_argument("--strict-timezone", action="store_true", help="Validate IANA timezones & UTC offsets inside strict audit")
+    parser.add_argument("--require-eos", action="store_true", help="Release gate: fail (exit 2) if any prediction has missing/unknown or non-EOS stop_reason")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
 
     report, recs = evaluate_predictions(args.gold, args.pred)
+    if args.require_eos:
+        bad_stops = [r["id"] for r in recs if r.get("stop_reason") != "eos"]
+        if bad_stops:
+            print(f"RELEASE GATE FAILED (--require-eos): {len(bad_stops)} rows lack stop_reason='eos' (e.g., {bad_stops[:5]})", file=sys.stderr)
+            return 2
     if args.strict_audit:
         report["strict_audit"] = compute_strict_audit_metrics(recs, strict_timezone=args.strict_timezone, enforce_stop_reason=True)
     if args.compare_baseline:

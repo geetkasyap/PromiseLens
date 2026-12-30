@@ -122,27 +122,42 @@ def inspect_safetensors_header(path: Path) -> dict[str, Any]:
     }
 
 
-def build_manifest(root: Path = ROOT) -> dict[str, Any]:
+def build_manifest(root: Path = ROOT, *, allow_partial_source_only: bool = False) -> dict[str, Any]:
     source_files: dict[str, dict[str, Any]] = {}
+    missing_source: list[str] = []
     for rel in SOURCE_REL_PATHS:
         p = root / rel
         if p.exists():
             source_files[rel] = file_hashes(p)
+        else:
+            missing_source.append(rel)
+    if missing_source:
+        raise FileNotFoundError(f"Missing required canonical source files: {missing_source}")
+
     binary_files: dict[str, dict[str, Any]] = {}
+    missing_binary: list[str] = []
     for rel in BINARY_REL_PATHS:
         p = root / rel
         if p.exists():
             binary_files[rel] = file_hashes(p)
+        else:
+            missing_binary.append(rel)
+    if missing_binary and not allow_partial_source_only:
+        raise FileNotFoundError(
+            f"Refusing to write full release manifest with missing binary files: {missing_binary}. "
+            "Pass --allow-partial-source-only only for non-release source checks."
+        )
 
     sf_path = root / "release/adapter_s2/adapter_model.safetensors"
     cfg_path = root / "release/adapter_s2/adapter_config.json"
     cfg = json.loads(cfg_path.read_text(encoding="utf-8")) if cfg_path.exists() else {}
     return {
-        "manifest_version": "2.0",
+        "manifest_version": "2.1",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "project": "PromiseLens-4B-MX",
         "schema_version": "1.0",
-        "policy_version": "2.1.0-failclosed",
+        "policy_version": "2.2.0-failclosed",
+        "complete_release_manifest": not missing_binary,
         "line_ending_policy": "LF enforced via .gitattributes; sha256_lf included for Windows diagnostics",
         "adapter_provenance": {
             "base_model_name_or_path": cfg.get("base_model_name_or_path"),
@@ -184,13 +199,28 @@ def _verify_group(entries: dict[str, dict[str, Any]], root: Path) -> list[str]:
 
 
 def verify_manifest(manifest_path: Path, root: Path = ROOT, *, include_binaries: bool = True) -> list[str]:
+    """Verify strictly against canonical expected file lists (prevents omission bypass)."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if "source_files" in manifest:
-        errs = _verify_group(manifest["source_files"], root)
-        if include_binaries:
-            errs.extend(_verify_group(manifest.get("binary_files", {}), root))
-        return errs
-    return _verify_group(manifest.get("files", {}), root)
+    if "source_files" not in manifest:
+        return ["LEGACY MANIFEST FORMAT REJECTED: expected source_files and binary_files sections"]
+    errors: list[str] = []
+    # 1. Require every canonical SOURCE_REL_PATHS entry to be present in manifest
+    src_entries = manifest.get("source_files", {})
+    for rel in SOURCE_REL_PATHS:
+        if rel not in src_entries:
+            errors.append(f"MANIFEST OMITS REQUIRED SOURCE FILE: {rel}")
+    errors.extend(_verify_group({k: src_entries[k] for k in SOURCE_REL_PATHS if k in src_entries}, root))
+
+    # 2. When checking full release, require every canonical BINARY_REL_PATHS entry to be present & intact
+    if include_binaries:
+        bin_entries = manifest.get("binary_files", {})
+        if manifest.get("complete_release_manifest") is False:
+            errors.append("MANIFEST MARKED INCOMPLETE (complete_release_manifest=false)")
+        for rel in BINARY_REL_PATHS:
+            if rel not in bin_entries:
+                errors.append(f"MANIFEST OMITS REQUIRED BINARY FILE: {rel}")
+        errors.extend(_verify_group({k: bin_entries[k] for k in BINARY_REL_PATHS if k in bin_entries}, root))
+    return errors
 
 
 def verify_bundle_against_source(bundle_dir: Path, root: Path = ROOT) -> list[str]:
@@ -222,15 +252,16 @@ def verify_bundle_against_source(bundle_dir: Path, root: Path = ROOT) -> list[st
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--write", type=Path, default=None)
+    parser.add_argument("--allow-partial-source-only", action="store_true")
     parser.add_argument("--verify", type=Path, default=None)
     parser.add_argument("--verify-source", type=Path, default=None, help="Verify source/benchmark/results subset (no binaries needed)")
     parser.add_argument("--verify-bundle", type=Path, default=None, help="Verify a packaged release dir matches current repo source")
     args = parser.parse_args()
 
     if args.write:
-        manifest = build_manifest(ROOT)
+        manifest = build_manifest(ROOT, allow_partial_source_only=args.allow_partial_source_only)
         args.write.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
-        print(f"Wrote manifest v2 ({len(manifest['source_files'])} source + {len(manifest['binary_files'])} binary files) -> {args.write}")
+        print(f"Wrote manifest v2.1 ({len(manifest['source_files'])} source + {len(manifest['binary_files'])} binary files, complete={manifest['complete_release_manifest']}) -> {args.write}")
         return 0
     if args.verify_source:
         errs = verify_manifest(args.verify_source, ROOT, include_binaries=False)

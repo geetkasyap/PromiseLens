@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 sys.path.insert(0, str(ROOT / "inference"))
 
 from scheduler import DEFAULT_LEAD_MINUTES, schedule_events  # noqa: E402
-from validator import DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_PROMPT_TOKENS, parse_and_validate  # noqa: E402
+from validator import DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_PROMPT_TOKENS, parse_and_validate, validate_input  # noqa: E402
 
 
 def _sha256_file(path: Path) -> str:
@@ -104,6 +104,7 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS, help="Generation cap (default 320; avoid 256)")
     parser.add_argument("--max-prompt-tokens", type=int, default=DEFAULT_MAX_PROMPT_TOKENS, help="Fail-closed prompt token cap (shared constant)")
     parser.add_argument("--reference-time", default=None, help="Historical replay ISO-8601 clock ONLY; defaults to current UTC live time")
+    parser.add_argument("--local-context-json", type=Path, default=None, help="Optional trusted local envelope JSON (revisions, account_id, verified evidence)")
     parser.add_argument("--load-in-4bit", action="store_true", help="Load base in 4-bit NF4 (CUDA/bitsandbytes)")
     parser.add_argument("--allow-cpu-fp32", action="store_true", help="Explicitly permit ~15 GiB float32 CPU load")
     parser.add_argument("--trust-remote-code", action="store_true", help="Opt-in remote code (disabled by default)")
@@ -114,6 +115,14 @@ def main() -> int:
 
     if args.max_new_tokens < 320:
         print(f"WARNING: max_new_tokens={args.max_new_tokens} < 320 may truncate multi-event JSON outputs.", file=sys.stderr)
+
+    # Validate input payload strictly BEFORE loading model weights!
+    payload = json.loads(args.input_json.read_text(encoding="utf-8"))
+    inp_errs = validate_input(payload, strict_timezone=True)
+    if inp_errs:
+        print(json.dumps({"error": "invalid_input", "validation_errors": inp_errs}, indent=2), file=sys.stderr)
+        return 2
+    local_ctx = json.loads(args.local_context_json.read_text(encoding="utf-8")) if args.local_context_json else None
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -128,7 +137,6 @@ def main() -> int:
         return 2
 
     sys_prompt = (ROOT / "schema" / "system_prompt.txt").read_text(encoding="utf-8").strip()
-    payload = json.loads(args.input_json.read_text(encoding="utf-8"))
 
     # Always align tokenizer with adapter bundle when present
     use_adapter_tok = args.adapter is not None and (args.adapter / "tokenizer.json").exists()
@@ -195,6 +203,7 @@ def main() -> int:
             input_obj=payload,
             reference_time=ref_clock,
             policy_mode=args.policy_mode,
+            local_context=local_ctx,
         )
         if parsed is not None and not errs
         else [

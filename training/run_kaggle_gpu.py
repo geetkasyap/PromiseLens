@@ -70,34 +70,40 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--work-dir", type=Path, default=Path("/kaggle/working/pl"))
     parser.add_argument("--tgz", type=Path, required=True)
+    parser.add_argument("--dataset-version", default="v1_1", help="Explicit version tag (v1_1 default; pass v1 only for historical replay)")
+    parser.add_argument("--data-dir", type=Path, default=None, help="Override explicit versioned training dir")
+    parser.add_argument("--bench-dir", type=Path, default=None, help="Override explicit versioned benchmark dir")
+    parser.add_argument("--base-revision", default=None, help="Pinned HF commit SHA for base model (required for release runs)")
     parser.add_argument("--epochs", type=float, default=2.0)
     parser.add_argument("--skip-stage2", action="store_true")
     args = parser.parse_args()
 
     wd = args.work_dir
-    res = wd / "results"
+    res = wd / "results" / args.dataset_version
     res.mkdir(parents=True, exist_ok=True)
 
     r1_dir = wd / "adapter_r1_fixed"
     extract_and_remap(args.tgz, wd / "adapter_r1_raw", r1_dir)
 
+    data_dir = args.data_dir or (wd / "data" if args.dataset_version == "v1" else wd / "data" / args.dataset_version)
+    bench_dir = args.bench_dir or (wd / "benchmark" if args.dataset_version == "v1" else wd / "benchmark" / args.dataset_version)
     sys_p = str(wd / "schema" / "system_prompt.txt")
-    dev_p = str(wd / "benchmark" / "dev.jsonl")
-    test_p = str(wd / "benchmark" / "test.jsonl")
-    chal_p = str(wd / "benchmark" / "challenge.jsonl")
+    dev_p = str(bench_dir / "dev.jsonl")
+    test_p = str(bench_dir / "test.jsonl")
+    chal_p = str(bench_dir / "challenge.jsonl")
 
     winner_dir = str(r1_dir)
     winner_name = "r1"
 
     if not args.skip_stage2:
-        s2_dir = wd / "adapter_s2"
-        train_v2_path = wd / "data" / "adaption_train_v2_2000.jsonl"
+        s2_dir = wd / f"adapter_s2_{args.dataset_version}"
+        train_v2_path = data_dir / "adaption_train_v2_2000.jsonl"
         if not train_v2_path.exists():
             raise FileNotFoundError(
-                f"Training prompt/completion file missing: {train_v2_path}. "
-                "Generate it first with `python data/generate_train_v2.py` before launching Stage 2."
+                f"Versioned training file missing: {train_v2_path}. "
+                "Generate explicitly with `python data/generate_train_v2.py --out-dir ... --bench-dir ...`."
             )
-        run([
+        cmd = [
             sys.executable, str(wd / "training" / "stage2_qlora_polish.py"),
             "--model-id", "Qwen/Qwen3.5-4B",
             "--adapter-in", str(r1_dir),
@@ -105,7 +111,21 @@ def main() -> None:
             "--adapter-out", str(s2_dir),
             "--epochs", str(args.epochs),
             "--lr", "3e-5", "--micro-batch", "1", "--grad-accum", "16", "--max-len", "1280",
-        ])
+        ]
+        if args.base_revision:
+            cmd.extend(["--revision", args.base_revision])
+        run(cmd)
+        import hashlib
+        run_manifest = {
+            "dataset_version": args.dataset_version,
+            "train_file": str(train_v2_path),
+            "train_sha256": hashlib.sha256(train_v2_path.read_bytes()).hexdigest(),
+            "base_model_id": "Qwen/Qwen3.5-4B",
+            "base_revision": args.base_revision,
+            "adapter_out": str(s2_dir),
+            "adapter_sha256": hashlib.sha256((s2_dir / "adapter_model.safetensors").read_bytes()).hexdigest() if (s2_dir / "adapter_model.safetensors").exists() else None,
+        }
+        (res / "pipeline_run_manifest.json").write_text(json.dumps(run_manifest, indent=2), encoding="utf-8")
         run([
             sys.executable, str(wd / "evaluation" / "colab_eval.py"),
             "--model-id", "Qwen/Qwen3.5-4B", "--adapter-dir", str(s2_dir),

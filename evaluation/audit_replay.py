@@ -55,7 +55,7 @@ def eligible(event, user):
     )
 
 
-def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False):
+def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False, require_eos: bool = False):
     folder = ROOT / "results/final_test"
     name = "realworld_ood_probe" if split == "ood" else split
     gold = ROOT / "benchmark" / f"{name}.jsonl"
@@ -67,6 +67,10 @@ def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False)
         gold_ids = [json.loads(line)["id"] for line in gold.read_text("utf8").splitlines()]
         assert sorted(ids) == sorted(gold_ids) and len(ids) == len(set(ids))
         assert report["overall"] == saved[key], (split, model, "score changed")
+    if require_eos:
+        bad_stops = [r["id"] for r in records if r.get("stop_reason") != "eos"]
+        if bad_stops:
+            raise AssertionError(f"{split}: --require-eos failed ({len(bad_stops)} rows lack stop_reason='eos', legacy v1 predictions record 'unknown')")
 
     counts, actions, languages, misses = Counter(), Counter(), {}, Counter()
     lead = 15 if policy_mode == "legacy_v1" else DEFAULT_LEAD_MINUTES
@@ -168,6 +172,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--policy", choices=["both", "legacy_v1", "hardened", "pilot"], default="both")
     parser.add_argument("--assert-safe", action="store_true")
+    parser.add_argument("--require-eos", action="store_true", help="Fail if predictions lack stop_reason='eos' (historical v1 rows are 'unknown')")
     args = parser.parse_args()
 
     modes = ["legacy_v1", "hardened", "pilot"] if args.policy == "both" else [args.policy]
@@ -176,7 +181,7 @@ def main() -> int:
         print(f"\n==================== POLICY MODE: {mode} ====================")
         last_cases = []
         for split in ("test", "challenge", "ood"):
-            recs, _, _ = audit(split, policy_mode=mode, assert_safe=args.assert_safe)
+            recs, _, _ = audit(split, policy_mode=mode, assert_safe=args.assert_safe, require_eos=args.require_eos)
             last_cases.extend(recs)
 
     bench_mode = "hardened" if "hardened" in modes else modes[-1]

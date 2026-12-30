@@ -30,6 +30,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Generate targeted v2 training split (protects frozen v1 by default)")
     parser.add_argument("--out-dir", type=Path, default=ROOT / "data" / "v1_1")
+    parser.add_argument("--bench-dir", type=Path, default=ROOT / "benchmark" / "v1_1", help="Versioned benchmark dir for cross-split leak checks")
     parser.add_argument("--overwrite-v1", action="store_true", help="Explicitly allow writing into data/train_v2_2000.jsonl")
     args = parser.parse_args()
 
@@ -43,13 +44,15 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(2026)
 
-    # Load ALL existing eval fingerprints so Run 2 has ZERO cross-split leakage!
+    # Load matching versioned eval fingerprints (+ frozen v1 if present) so ZERO cross-split leakage occurs!
     eval_fps = set()
-    for sp in ("dev.jsonl", "test.jsonl", "challenge.jsonl"):
-        p = ROOT / "benchmark" / sp
-        for line in p.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                eval_fps.add(_conv_fingerprint(json.loads(line)["input"]))
+    for bdir in {args.bench_dir, ROOT / "benchmark"}:
+        for sp in ("dev.jsonl", "test.jsonl", "challenge.jsonl"):
+            p = bdir / sp
+            if p.exists():
+                for line in p.read_text(encoding="utf-8").splitlines():
+                    if line.strip():
+                        eval_fps.add(_conv_fingerprint(json.loads(line)["input"]))
 
     # Target weights driven directly by Run 1 dev failures
     lang_weights = {

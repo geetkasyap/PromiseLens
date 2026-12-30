@@ -1,28 +1,32 @@
 """Fail-closed deterministic reminder policy & decision engine for PromiseLens v1.0.
 
-POLICY_VERSION = "2.1.0-failclosed" — closes every blocker in docs/PromiseLens_v2_followup.md:
-1. Action-bearing message authority (NOT union of contextual speakers):
-   - Only the latest action-bearing message in `evidence_message_ids` (or typed, provenance-checked
-     `trusted_evidence`) can authorize `CONFIRM_COMPLETE`, `CANCEL`, `UPDATE`, or `CONFIRM_DELEGATION`.
-   - Missing `input_obj` fails closed (`missing_input_context`) for all non-CREATE operations.
-   - Closures (`CONFIRM_COMPLETE`) and transfers (`CONFIRM_DELEGATION`) + `CANCEL` require human approval
-     even in `hardened` mode.
-   - Unaccepted interrogative/request messages by non-owners cannot silently `SCHEDULE`.
-2. Single unified alarm-eligibility rule across `CREATE`, `UPDATE`, AND `MARK_UNBLOCKED`:
-   - Conditional, tentative, condition-bearing, or reviewed updates/unblocks NEVER expose an executable
-     trigger and always preserve the existing alarm.
-   - Duplicate identical `CREATE` events within a single response are deduplicated/held safely while
-     genuinely distinct tasks remain independent.
-3. Ironclad hold invariants & separated `preview`:
-   - Default `policy_mode="pilot"` (matching CLI `inference/predict.py`).
-   - On EVERY hold (`HOLD_FOR_REVIEW`, `HOLD_FOR_CONFIRMATION`, `HOLD_TENTATIVE`, `HOLD_UNSCHEDULED`,
-     `WAIT_DEPENDENCY`), `trigger_at=None`, `trigger_utc=None`, `closes_commitment=False`,
-     `blocks_state_mutation=True`, and proposed values live strictly inside `preview`.
-   - `assert_decision_invariants()` and `revalidate_confirmation()` enforce contract invariants.
-4. DST-safe & overflow-safe clocks:
-   - Converts UTC trigger back through named IANA `ZoneInfo(tz_name)` (never fixed offset!).
-   - Catches `OverflowError`/`ValueError` on year-0001/9999 dates and validates all input timestamps.
-   - Detects bidirectional temporal contradictions ("tomorrow"→today AND "today"→tomorrow).
+POLICY_VERSION = "2.2.0-failclosed" — closes every finding in docs/PromiseLens_v2_1_recheck.md:
+1. Trusted local envelope (`local_context`, outside strict v1 model input):
+   - Carries `account_id`, `source_id`, `source_revision`, `target_revisions`, `decision_id`, and
+     `trusted_evidence_verified` (only entries with strict `verified is True` and `status == "verified"`).
+   - `input_obj["trusted_evidence"]` is NEVER treated as verified (no `verified` field in v1 schema).
+2. Confirmation revalidation & atomic commit gate:
+   - `revalidate_confirmation()` checks `trigger_utc <= ref_utc` (`trigger_passed_remind_now_or_reschedule`),
+     `due_utc <= ref_utc`, missing preview deadlines, non-null exact `target_revision` match for existing
+     targets (rejecting deleted/changed/unrevisioned targets), and single-use `consumed_decision_ids`.
+   - `prepare_atomic_commit()` demonstrates reload-verify-revalidate before writing state.
+3. Strict speaker, owner, state, and dependency binding:
+   - Missing `input_obj` fails closed (`missing_input_context`) for ALL operations including `CREATE`.
+   - `CREATE` for `current_user_id` requires positive owner acceptance (latest action turn by owner).
+   - Mutual recipient `UPDATE` requires an explicit earlier owner proposal AND explicit recipient acceptance
+     (blocks `"The original time is 3 PM."` + `"Could we move it to 5 PM?"`).
+   - Actor checks apply to `MARK_CLAIMED_COMPLETE` and `MARK_BLOCKED` too (outsider `u3` held).
+   - Ownership drift (`ev.owner_id != existing.owner_id`) rejected outside `CONFIRM_DELEGATION`.
+   - Unresolved dependencies on existing `CONDITIONAL`/`BLOCKED` items are preserved unless explicitly
+     resolved by verified trusted evidence in `local_context`.
+   - Successful hardened `UPDATE` explicitly sets `preserves_existing_alarm=False, replaces_existing_alarm=True`.
+4. Consistent clocks, nested input checks & scoped deduplication:
+   - Temporal word-conflict checks run on ALL alarm-producing ops (`CREATE`, `UPDATE`, `MARK_UNBLOCKED`).
+   - Late delivery acknowledgements (`CONFIRM_COMPLETE`, `MARK_CLAIMED_COMPLETE`, `CANCEL`, `MARK_BLOCKED`,
+     `PROPOSE_DELEGATION`, `CONFIRM_DELEGATION`) are NOT blocked by `stale_deadline_expired`.
+   - Scoped `idempotency_key` includes `account_id`, `source_id`, `source_revision`, `sorted(recipient_ids)`,
+     and supports cross-request replay detection via `seen_idempotency_keys`.
+   - Named-zone DST trigger conversion, overflow safety, and clean `preview` hold invariants retained.
 """
 from __future__ import annotations
 
@@ -53,7 +57,7 @@ from validator import (  # noqa: E402
     validate_timezone_name,
 )
 
-POLICY_VERSION = "2.1.0-failclosed"
+POLICY_VERSION = "2.2.0-failclosed"
 DEFAULT_LEAD_MINUTES = 10  # Aligned with Blueprint §08 & Windows Engineering Design §04
 
 HOLD_ACTIONS = frozenset({
@@ -64,16 +68,29 @@ HOLD_ACTIONS = frozenset({
     "WAIT_DEPENDENCY",
 })
 
-# Trusted evidence types permitted per lifecycle operation (untyped blobs are ignored!)
+ALARM_PRODUCING_OPS = frozenset({"CREATE", "UPDATE", "MARK_UNBLOCKED"})
+NON_TRANSFER_EXISTING_OPS = frozenset({
+    "UPDATE",
+    "PROPOSE_UPDATE",
+    "CANCEL",
+    "MARK_CLAIMED_COMPLETE",
+    "CONFIRM_COMPLETE",
+    "MARK_BLOCKED",
+    "MARK_UNBLOCKED",
+    "PROPOSE_DELEGATION",
+})
+
 ALLOWED_TRUSTED_EVIDENCE_TYPES: dict[str, frozenset[str]] = {
     "CONFIRM_COMPLETE": frozenset({"delivery_receipt", "recipient_ack", "system_completion", "verified_delivery"}),
     "CANCEL": frozenset({"authorized_cancel", "system_cancellation", "recipient_cancel_ack"}),
     "CONFIRM_DELEGATION": frozenset({"delegate_acceptance", "system_delegation"}),
     "UPDATE": frozenset({"authorized_update", "system_update"}),
     "MARK_UNBLOCKED": frozenset({"dependency_resolved", "approval_received", "system_unblock"}),
+    "MARK_CLAIMED_COMPLETE": frozenset({"delivery_receipt", "recipient_ack", "verified_delivery"}),
+    "MARK_BLOCKED": frozenset({"dependency_blocked", "system_block"}),
 }
+DEPENDENCY_RESOLUTION_TYPES = frozenset({"dependency_resolved", "approval_received", "system_unblock"})
 
-# Illustrative defaults ONLY; never applied unless explicitly supplied by user/org policy.
 DEFAULT_WINDOWS = {
     "morning": "09:00",
     "afternoon": "14:00",
@@ -98,8 +115,16 @@ _TODAY_WORDS = (
     "inniku", "innu", "esta tarde", "el naharda", "hoy", "ఈరోజు",
     "இன்று", "ഇന്ന്", "ಇವತ್ತು", "आज",
 )
-_REQUEST_PATTERNS = re.compile(
-    r"\b(can you|could you|would you|will you|please send|please share|pls send|pls share|pampava|kalisthira|anuppuma|ayakkumo)\b",
+_PROPOSAL_PATTERNS = re.compile(
+    r"(\?|\b(move|shift|reschedule|postpone|extend|push|change|mathalama|tareen|maattamo|shift karein|pasamos|madona)\b)",
+    re.IGNORECASE,
+)
+_ACCEPTANCE_PATTERNS = re.compile(
+    r"\b(yes|yeah|yep|sure|ok|okay|works|agreed|let's lock|lock|fine|sounds good|confirmed|approved|haan|ha|sari|sare|sheri|sahi rahega|pakka|sari)\b",
+    re.IGNORECASE,
+)
+_QUESTION_REQUEST_PATTERNS = re.compile(
+    r"(\?|\b(can we|could we|would you|can you|could you|should we|may we)\b)",
     re.IGNORECASE,
 )
 
@@ -121,18 +146,20 @@ class ReminderAction:
     requires_confirmation: bool = False
     blocks_state_mutation: bool = False
     preserves_existing_alarm: bool = False
+    replaces_existing_alarm: bool = False
     closes_commitment: bool = False
     remind_now_eligible: bool = False
     review_reasons: list[str] = field(default_factory=list)
     preview: dict[str, Any] | None = None
     action_message_id: str | None = None
+    source_revision: str | int | None = None
     target_revision: int | None = None
+    decision_id: str | None = None
     idempotency_key: str | None = None
     policy_version: str = POLICY_VERSION
 
 
 def _parse_iso_dt_utc(value: str | None) -> tuple[datetime | None, datetime | None]:
-    """Return (aware_local_dt, utc_dt) or (None, None) safely (never raises OverflowError/ValueError)."""
     if not isinstance(value, str) or not value.strip():
         return None, None
     try:
@@ -168,13 +195,23 @@ def _resolve_zone(tz_name: str | None) -> tuple[Any | None, str | None]:
         return None, f"unknown_timezone:{tz_name}"
 
 
-def _event_idempotency_key(ev: dict[str, Any], due_utc_or_date: str | None) -> str:
+def _event_idempotency_key(
+    ev: dict[str, Any],
+    due_utc_or_date: str | None,
+    local_context: dict[str, Any] | None = None,
+) -> str:
     norm_task = " ".join(re.findall(r"[a-z0-9]+", (ev.get("task") or "").lower()))
     ev_ids = ",".join(sorted(ev.get("evidence_message_ids") or []))
+    recips = ",".join(sorted(ev.get("recipient_ids") or []))
     due = ev.get("due") or {}
+    lc = local_context or {}
     payload = "|".join([
+        str(lc.get("account_id") or ""),
+        str(lc.get("source_id") or ""),
+        str(lc.get("source_revision") or ""),
         str(ev.get("operation")),
         str(ev.get("owner_id")),
+        recips,
         str(ev.get("target_commitment_id")),
         norm_task,
         str(due.get("kind")),
@@ -182,6 +219,12 @@ def _event_idempotency_key(ev: dict[str, Any], due_utc_or_date: str | None) -> s
         ev_ids,
     ])
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
+
+
+def _make_decision_id(idem_key: str, idx: int, local_context: dict[str, Any] | None) -> str:
+    prefix = str((local_context or {}).get("decision_id") or "")
+    raw = f"{prefix}|{idem_key}|{idx}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
 def assert_decision_invariants(action: dict[str, Any]) -> None:
@@ -196,6 +239,8 @@ def assert_decision_invariants(action: dict[str, Any]) -> None:
             raise AssertionError(f"Hold action {act} must have blocks_state_mutation=True: {action}")
         if (action.get("target_id") is not None or act == "HOLD_FOR_CONFIRMATION") and not action.get("preserves_existing_alarm"):
             raise AssertionError(f"Hold action {act} on existing target/confirmation must preserve existing alarm: {action}")
+        if action.get("replaces_existing_alarm"):
+            raise AssertionError(f"Hold action {act} must have replaces_existing_alarm=False: {action}")
     elif act == "WAITING_ON_OTHER":
         if action.get("trigger_at") is not None or action.get("trigger_utc") is not None:
             raise AssertionError("WAITING_ON_OTHER must not carry executable trigger")
@@ -206,6 +251,11 @@ def assert_decision_invariants(action: dict[str, Any]) -> None:
     elif act == "SCHEDULE":
         if action.get("review_required") or not action.get("trigger_at") or not action.get("trigger_utc"):
             raise AssertionError(f"SCHEDULE must have no review flag and valid trigger: {action}")
+    elif act == "UPDATE":
+        if action.get("review_required") or not action.get("trigger_at") or not action.get("trigger_utc"):
+            raise AssertionError(f"UPDATE must have no review flag and valid trigger: {action}")
+        if action.get("preserves_existing_alarm") or not action.get("replaces_existing_alarm"):
+            raise AssertionError(f"Executable UPDATE must set replaces_existing_alarm=True and preserves_existing_alarm=False: {action}")
 
 
 def revalidate_confirmation(
@@ -213,21 +263,96 @@ def revalidate_confirmation(
     *,
     current_target_revision: int | None,
     reference_time: datetime,
+    consumed_decision_ids: set[str] | None = None,
+    target_exists: bool = True,
 ) -> tuple[bool, str]:
-    """Revalidate a held `HOLD_FOR_CONFIRMATION` preview right before committing user approval."""
+    """Revalidate a held `HOLD_FOR_CONFIRMATION` preview right before committing user approval.
+
+    Enforces:
+    - single-use token (if `consumed_decision_ids` is passed)
+    - exact non-null target revision for ANY existing-target confirmation (never skips null!)
+    - trigger freshness (`trigger_utc > ref_utc`, never approves a past trigger at 2:55 for 2:50!)
+    - deadline freshness (`due_utc > ref_utc`) and non-missing preview timestamps for alarm actions.
+    """
     if decision.get("action") != "HOLD_FOR_CONFIRMATION" or not isinstance(decision.get("preview"), dict):
         return False, "not_a_confirmation_preview"
-    expected_rev = decision.get("target_revision")
-    if expected_rev is not None and current_target_revision != expected_rev:
-        return False, "stale_target_revision"
+    did = decision.get("decision_id")
+    if consumed_decision_ids is not None and did and did in consumed_decision_ids:
+        return False, "confirmation_already_consumed"
+
+    target_id = decision.get("target_id")
+    if target_id is not None:
+        if not target_exists or current_target_revision is None:
+            return False, "target_deleted_or_missing_revision"
+        expected_rev = decision.get("target_revision")
+        if expected_rev is None or isinstance(expected_rev, bool) or not isinstance(expected_rev, int):
+            return False, "missing_target_revision_envelope"
+        if isinstance(current_target_revision, bool) or not isinstance(current_target_revision, int):
+            return False, "invalid_current_target_revision"
+        if current_target_revision != expected_rev:
+            return False, "stale_target_revision"
+
     prev = decision["preview"]
-    due_utc_s = prev.get("due_utc")
-    if prev.get("action") in {"SCHEDULE", "UPDATE", "UNBLOCK"} and due_utc_s:
+    p_act = prev.get("action")
+    if p_act in {"SCHEDULE", "UPDATE", "UNBLOCK"}:
+        due_utc_s = prev.get("due_utc")
+        trig_utc_s = prev.get("trigger_utc")
+        if not due_utc_s or not trig_utc_s:
+            return False, "missing_preview_deadline"
         _, due_utc = _parse_iso_dt_utc(due_utc_s)
-        ref_utc = reference_time.astimezone(timezone.utc) if reference_time.tzinfo else reference_time.replace(tzinfo=timezone.utc)
-        if due_utc is None or due_utc <= ref_utc:
+        _, trig_utc = _parse_iso_dt_utc(trig_utc_s)
+        if due_utc is None or trig_utc is None:
+            return False, "invalid_preview_deadline"
+        try:
+            ref_utc = reference_time.astimezone(timezone.utc) if reference_time.tzinfo else reference_time.replace(tzinfo=timezone.utc)
+        except (OverflowError, ValueError):
+            return False, "invalid_reference_time"
+        if due_utc <= ref_utc:
             return False, "deadline_expired_before_confirmation"
+        if trig_utc <= ref_utc:
+            return False, "trigger_passed_remind_now_or_reschedule"
     return True, "ok_to_commit"
+
+
+def prepare_atomic_commit(
+    decision: dict[str, Any],
+    *,
+    stored_target: dict[str, Any] | None,
+    current_target_revision: int | None,
+    reference_time: datetime,
+    consumed_decision_ids: set[str],
+) -> dict[str, Any]:
+    """Reference atomic approval check (reload -> verify revision/owner/state/clock -> consume token)."""
+    target_id = decision.get("target_id")
+    if target_id is not None and stored_target is None:
+        return {"ok": False, "reason": "target_deleted_or_missing", "action": "HOLD_FOR_REVIEW"}
+    if stored_target is not None and decision.get("preview", {}).get("action") != "DELEGATE":
+        if stored_target.get("owner_id") != decision.get("owner_id"):
+            return {"ok": False, "reason": "stored_owner_changed", "action": "HOLD_FOR_REVIEW"}
+    ok, why = revalidate_confirmation(
+        decision,
+        current_target_revision=current_target_revision,
+        reference_time=reference_time,
+        consumed_decision_ids=consumed_decision_ids,
+        target_exists=(target_id is None or stored_target is not None),
+    )
+    if not ok:
+        return {"ok": False, "reason": why, "action": "HOLD_FOR_REVIEW"}
+    did = decision.get("decision_id")
+    if did:
+        consumed_decision_ids.add(did)
+    prev = decision["preview"]
+    return {
+        "ok": True,
+        "reason": "committed_single_use",
+        "action": prev["action"],
+        "target_id": target_id,
+        "trigger_at": prev.get("trigger_at"),
+        "trigger_utc": prev.get("trigger_utc"),
+        "due_utc": prev.get("due_utc"),
+        "closes_commitment": bool(prev.get("closes_commitment")),
+        "replaces_existing_alarm": prev["action"] == "UPDATE",
+    }
 
 
 def resolve_trigger_time(
@@ -239,12 +364,6 @@ def resolve_trigger_time(
     reference_time: datetime | None = None,
     legacy_mode: bool = False,
 ) -> tuple[str | None, str]:
-    """Resolve due dict into (trigger_iso, reason).
-
-    Policy semantics (Windows Design §04): a configured TIME_WINDOW string (HH:MM) defines the
-    *due time* in the event's timezone; lead_minutes is subtracted in UTC, then converted back
-    through the named IANA timezone so DST spring-forward triggers never show nonexistent hours.
-    """
     if legacy_mode:
         kind = due.get("kind")
         if kind == "EXACT" and due.get("datetime"):
@@ -267,6 +386,7 @@ def resolve_trigger_time(
         policy=policy,
         default_timezone=default_timezone,
         reference_time=reference_time,
+        enforce_future_alarm=True,
     )
     return info["trigger_at"], info["reason"]
 
@@ -278,6 +398,7 @@ def _resolve_due_and_trigger(
     policy: dict[str, str] | None,
     default_timezone: str | None,
     reference_time: datetime | None,
+    enforce_future_alarm: bool = True,
 ) -> dict[str, Any]:
     res: dict[str, Any] = {
         "due_local": None,
@@ -382,7 +503,13 @@ def _resolve_due_and_trigger(
         res["review_flags"].append("invalid_due_kind")
         return res
 
-    # Subtract lead time strictly in UTC and convert back through the NAMED ZoneInfo (fixes DST spring-forward bug!)
+    res["due_local"] = due_dt_local.isoformat()
+    res["due_utc"] = due_utc.isoformat()
+
+    # Non-alarm ops (e.g. late recipient delivery acknowledgement) should NOT be held for alarm expiry!
+    if not enforce_future_alarm:
+        return res
+
     try:
         trig_utc = due_utc - timedelta(minutes=lead_minutes)
         target_tz = display_zi if display_zi is not None else due_dt_local.tzinfo
@@ -392,8 +519,6 @@ def _resolve_due_and_trigger(
         res["review_flags"].append("out_of_range_trigger_datetime")
         return res
 
-    res["due_local"] = due_dt_local.isoformat()
-    res["due_utc"] = due_utc.isoformat()
     res["trigger_at"] = trig_local.isoformat()
     res["trigger_utc"] = trig_utc.isoformat()
 
@@ -426,37 +551,44 @@ def _resolve_due_and_trigger(
     return res
 
 
-def _action_bearing_message(ev: dict[str, Any], input_obj: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Select the latest cited message by (UTC timestamp, original index) as the action-bearing turn."""
+def _ordered_cited_messages(ev: dict[str, Any], input_obj: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not input_obj:
-        return None
+        return []
     ev_ids = set(ev.get("evidence_message_ids") or [])
-    candidates: list[tuple[datetime, int, dict[str, Any]]] = []
+    items: list[tuple[datetime, int, dict[str, Any]]] = []
     for idx, m in enumerate(input_obj.get("messages", [])):
         if m.get("id") in ev_ids:
             _, dt_utc = _parse_iso_dt_utc(m.get("timestamp"))
             if dt_utc is not None:
-                candidates.append((dt_utc, idx, m))
-    if not candidates:
-        return None
-    candidates.sort(key=lambda x: (x[0], x[1]))
-    return candidates[-1][2]
+                items.append((dt_utc, idx, m))
+    items.sort(key=lambda x: (x[0], x[1]))
+    return [m for _, _, m in items]
 
 
-def _has_verified_trusted_evidence(op: str, target_id: str | None, input_obj: dict[str, Any] | None) -> bool:
-    if not input_obj or not target_id:
+def _has_verified_evidence(
+    allowed_types: frozenset[str],
+    target_id: str | None,
+    local_context: dict[str, Any] | None,
+) -> bool:
+    """Strictly verify trusted evidence from `local_context['trusted_evidence_verified']` ONLY.
+
+    Never trusts `input_obj['trusted_evidence']` because v1 model input schema has no verification flag.
+    Requires strict boolean `verified is True` and `status == 'verified'` (defaults to rejected!).
+    """
+    if not local_context or not target_id or not allowed_types:
         return False
-    allowed_types = ALLOWED_TRUSTED_EVIDENCE_TYPES.get(op, frozenset())
-    if not allowed_types:
+    entries = local_context.get("trusted_evidence_verified")
+    if not isinstance(entries, list):
         return False
-    for te in input_obj.get("trusted_evidence") or []:
+    for te in entries:
         if (
             isinstance(te, dict)
             and te.get("commitment_id") == target_id
             and te.get("type") in allowed_types
             and isinstance(te.get("detail"), str)
             and te.get("detail").strip()
-            and te.get("verified", True) is True
+            and te.get("verified") is True
+            and te.get("status", "verified") == "verified"
         ):
             return True
     return False
@@ -515,14 +647,13 @@ def _detect_temporal_word_conflict(
     *,
     single_event: bool = True,
 ) -> bool:
-    """Bidirectional temporal contradiction detector ('tomorrow'->today AND 'today'->tomorrow)."""
-    if not input_obj or ev.get("operation") != "CREATE":
+    """Bidirectional temporal contradiction detector across ALL alarm-producing ops (CREATE, UPDATE, MARK_UNBLOCKED)."""
+    if not input_obj or ev.get("operation") not in ALARM_PRODUCING_OPS:
         return False
     msgs = [m for m in input_obj.get("messages", []) if m.get("id") in set(ev.get("evidence_message_ids", []))]
     if not msgs:
         return False
-    local_dts = [_parse_iso_dt_utc(m.get("timestamp"))[0] for m in msgs]
-    valid_locals = [d for d in local_dts if d is not None]
+    valid_locals = [d for d in (_parse_iso_dt_utc(m.get("timestamp"))[0] for m in msgs) if d is not None]
     if not valid_locals:
         return False
     latest_local = max(valid_locals)
@@ -539,7 +670,6 @@ def _detect_temporal_word_conflict(
     day_delta = (due_date - latest_date).days
 
     expr = due.get("expression") or ""
-    # Direction 1: tomorrow-word mapped to same-day (day_delta == 0)
     if day_delta == 0 and _contains_term(expr, _TOMORROW_WORDS):
         return True
     if (
@@ -553,7 +683,6 @@ def _detect_temporal_word_conflict(
         if due_u is not None and lat_u is not None and due_u > lat_u:
             return True
 
-    # Direction 2: today-word mapped to tomorrow or later (day_delta >= 1)
     if day_delta >= 1 and _contains_term(expr, _TODAY_WORDS) and not _contains_term(expr, _TOMORROW_WORDS):
         return True
 
@@ -572,61 +701,80 @@ def _detect_temporal_word_conflict(
     return False
 
 
-def _is_unaccepted_request_create(ev: dict[str, Any], action_msg: dict[str, Any] | None, input_obj: dict[str, Any] | None) -> bool:
-    """Block own-task CREATE when the latest cited message is a non-owner request/question without acceptance."""
-    if ev.get("operation") != "CREATE" or action_msg is None or not input_obj:
+def _has_existing_unresolved_dependency(existing_target: dict[str, Any] | None) -> bool:
+    if not existing_target:
         return False
-    owner = ev.get("owner_id")
-    if action_msg.get("speaker_id") == owner:
-        return False
-    txt = (action_msg.get("text") or "").strip()
-    if txt.endswith("?") or _REQUEST_PATTERNS.search(txt):
-        return True
-    return False
+    return (
+        existing_target.get("commitment_type") == "CONDITIONAL"
+        or existing_target.get("state") in {"CONDITIONAL", "BLOCKED"}
+        or len(existing_target.get("conditions") or []) > 0
+    )
 
 
-def _check_actor_authority(
+def _check_actor_and_ownership(
     ev: dict[str, Any],
     existing_target: dict[str, Any] | None,
     input_obj: dict[str, Any] | None,
-    action_msg: dict[str, Any] | None,
+    cited_msgs: list[dict[str, Any]],
+    current_user_id: str,
+    local_context: dict[str, Any] | None,
 ) -> list[str]:
-    """Strictly check the ACTION-BEARING message speaker (never union of earlier context speakers!)."""
     op = ev.get("operation")
-    if op == "CREATE":
-        return []
     if input_obj is None:
         return ["missing_input_context"]
-    if existing_target is None:
-        return ["missing_existing_target"]
-    if action_msg is None:
+    if not cited_msgs:
         return ["missing_action_message"]
 
+    action_msg = cited_msgs[-1]
+    prior_msgs = cited_msgs[:-1]
     action_speaker = action_msg.get("speaker_id")
+
+    if op == "CREATE":
+        owner = ev.get("owner_id")
+        # Require positive owner acceptance on the action-bearing turn for current_user_id commitments!
+        if owner == current_user_id and action_speaker != owner:
+            return ["missing_owner_acceptance"]
+        return []
+
+    if existing_target is None:
+        return ["missing_existing_target"]
+
+    # Reject ownership drift on ALL non-transfer operations
+    if op in NON_TRANSFER_EXISTING_OPS and ev.get("owner_id") != existing_target.get("owner_id"):
+        return ["ownership_drift_rejected"]
+
     owner = existing_target.get("owner_id")
     recipients = set(existing_target.get("recipient_ids") or [])
     tid = existing_target.get("id")
-    has_trusted = _has_verified_trusted_evidence(op, tid, input_obj)
+    has_trusted = _has_verified_evidence(ALLOWED_TRUSTED_EVIDENCE_TYPES.get(op, frozenset()), tid, local_context)
 
     flags: list[str] = []
     if op == "CONFIRM_COMPLETE":
-        # Only recipient acknowledgement on the action-bearing turn OR verified trusted evidence may close.
         if not has_trusted and action_speaker not in recipients:
             flags.append("unverified_completion_action_speaker_not_recipient")
+    elif op == "MARK_CLAIMED_COMPLETE":
+        if not has_trusted and action_speaker not in (recipients | {owner}):
+            flags.append("unauthorized_claim_speaker")
+    elif op == "MARK_BLOCKED":
+        if not has_trusted and action_speaker not in (recipients | {owner}):
+            flags.append("unauthorized_block_speaker")
     elif op == "CANCEL":
-        # Earlier contextual request from recipient CANNOT authorize outsider cancellation!
         if not has_trusted and action_speaker not in (recipients | {owner}):
             flags.append("unauthorized_cancel_speaker")
     elif op == "UPDATE":
-        # Allow owner, verified trusted_evidence, OR recipient accepting an earlier owner proposal in evidence.
-        # Outsider u3 OR unilateral recipient change with no prior owner turn is strictly blocked!
-        ev_ids = set(ev.get("evidence_message_ids") or [])
-        prior_owner_turn = any(
-            m.get("id") in ev_ids and m.get("id") != action_msg.get("id") and m.get("speaker_id") == owner
-            for m in input_obj.get("messages", [])
+        # Owner direct update, verified trusted evidence, OR recipient EXPLICITLY accepting an earlier owner PROPOSAL!
+        action_txt = (action_msg.get("text") or "").strip()
+        prior_owner_proposal = any(
+            m.get("speaker_id") == owner and _PROPOSAL_PATTERNS.search(m.get("text") or "")
+            for m in prior_msgs
         )
-        mutual_owner_recipient = action_speaker in recipients and prior_owner_turn
-        if not has_trusted and action_speaker != owner and not mutual_owner_recipient:
+        recipient_explicit_acceptance = (
+            action_speaker in recipients
+            and prior_owner_proposal
+            and not _QUESTION_REQUEST_PATTERNS.search(action_txt)
+            and bool(_ACCEPTANCE_PATTERNS.search(action_txt))
+        )
+        if not has_trusted and action_speaker != owner and not recipient_explicit_acceptance:
             flags.append("unauthorized_update_speaker")
     elif op == "CONFIRM_DELEGATION":
         new_owner = ev.get("owner_id")
@@ -644,7 +792,6 @@ def _is_alarm_eligible(
     tinfo: dict[str, Any],
     review_reasons: list[str],
 ) -> tuple[bool, str | None]:
-    """Single shared eligibility gate for ALL alarm-bearing operations (CREATE, UPDATE, MARK_UNBLOCKED)."""
     if ev.get("owner_id") != current_user_id:
         return False, "not_owned_by_current_user"
     if ev.get("commitment_type") == "CONDITIONAL" or ev.get("state") == "CONDITIONAL" or len(ev.get("conditions") or []) > 0:
@@ -661,7 +808,6 @@ def _is_alarm_eligible(
 
 
 def _finalize_action(act_obj: ReminderAction) -> dict[str, Any]:
-    """Enforce ironclad decision invariants & populate separated `preview` for EVERY hold."""
     if act_obj.action in HOLD_ACTIONS:
         act_obj.preview = {
             "action": act_obj.proposed_action or act_obj.action,
@@ -675,6 +821,7 @@ def _finalize_action(act_obj: ReminderAction) -> dict[str, Any]:
         act_obj.trigger_utc = None
         act_obj.closes_commitment = False
         act_obj.blocks_state_mutation = True
+        act_obj.replaces_existing_alarm = False
         if act_obj.target_id is not None or act_obj.action == "HOLD_FOR_CONFIRMATION":
             act_obj.preserves_existing_alarm = True
     elif act_obj.action == "WAITING_ON_OTHER":
@@ -749,6 +896,8 @@ def schedule_events(
     input_obj: dict[str, Any] | None = None,
     reference_time: datetime | None = None,
     policy_mode: str = "pilot",
+    local_context: dict[str, Any] | None = None,
+    seen_idempotency_keys: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Convert PromiseLens v1.0 events into fail-closed local decisions (defaults to `pilot`)."""
     if policy_mode == "legacy_v1":
@@ -811,8 +960,7 @@ def schedule_events(
         default_tz = input_obj.get("timezone")
         existing_list = input_obj.get("existing_commitments", []) or []
         existing_map = {c["id"]: c for c in existing_list if isinstance(c, dict) and c.get("id")}
-        msg_utc = [_parse_iso_dt_utc(m.get("timestamp"))[1] for m in input_obj.get("messages", [])]
-        valid_msg_utc = [d for d in msg_utc if d is not None]
+        valid_msg_utc = [d for d in (_parse_iso_dt_utc(m.get("timestamp"))[1] for m in input_obj.get("messages", [])) if d is not None]
         if valid_msg_utc:
             latest_msg_utc = max(valid_msg_utc)
             if eff_ref is None:
@@ -826,8 +974,12 @@ def schedule_events(
         if policy is None and isinstance(input_obj.get("scheduling_policy"), dict):
             policy = input_obj["scheduling_policy"]
 
+    lc = local_context or {}
+    target_revs = lc.get("target_revisions") if isinstance(lc.get("target_revisions"), dict) else {}
+    src_rev = lc.get("source_revision")
+
     conflict_idxs = _detect_conflicting_operations(events)
-    seen_create_keys: set[str] = set()
+    local_seen_keys: set[str] = set()
     results: list[dict[str, Any]] = []
 
     for idx, ev in enumerate(events):
@@ -835,15 +987,14 @@ def schedule_events(
         owner = ev["owner_id"]
         target_id = ev.get("target_commitment_id")
         task = ev["task"]
-        ctype = ev["commitment_type"]
-        state = ev["state"]
-        conditions = ev.get("conditions", [])
         due = ev["due"]
         due_expr = due.get("expression")
         model_review = bool(ev["review_required"])
         existing_target = existing_map.get(target_id) if isinstance(target_id, str) else None
-        target_rev = existing_target.get("revision") if existing_target else None
-        action_msg = _action_bearing_message(ev, input_obj)
+        raw_trev = target_revs.get(target_id) if isinstance(target_id, str) else None
+        target_rev = raw_trev if (isinstance(raw_trev, int) and not isinstance(raw_trev, bool)) else None
+        cited_msgs = _ordered_cited_messages(ev, input_obj)
+        action_msg = cited_msgs[-1] if cited_msgs else None
 
         review_reasons: list[str] = []
         if model_review:
@@ -851,35 +1002,48 @@ def schedule_events(
         if idx in conflict_idxs:
             review_reasons.append("conflicting_operations_same_target")
 
+        # Only alarm-producing ops check future/stale alarm triggers (late completion acks must NOT fail!)
+        enforce_future = op in ALARM_PRODUCING_OPS
         tinfo = _resolve_due_and_trigger(
             due,
             lead_minutes=lead_minutes,
             policy=policy,
             default_timezone=default_tz,
             reference_time=eff_ref,
+            enforce_future_alarm=enforce_future,
         )
         review_reasons.extend(tinfo["review_flags"])
 
-        idem_key = _event_idempotency_key(ev, tinfo["due_utc"])
-        if op == "CREATE" and idem_key in seen_create_keys:
-            review_reasons.append("duplicate_create_in_response")
+        idem_key = _event_idempotency_key(ev, tinfo["due_utc"], local_context)
+        did = _make_decision_id(idem_key, idx, local_context)
         if op == "CREATE":
-            seen_create_keys.add(idem_key)
+            if idem_key in local_seen_keys:
+                review_reasons.append("duplicate_create_in_response")
+            elif seen_idempotency_keys is not None and idem_key in seen_idempotency_keys:
+                review_reasons.append("duplicate_event_replayed")
+            local_seen_keys.add(idem_key)
+            if seen_idempotency_keys is not None:
+                seen_idempotency_keys.add(idem_key)
 
         if _detect_temporal_word_conflict(ev, input_obj, single_event=(len(events) == 1)):
             review_reasons.append("temporal_word_date_conflict")
 
-        if op == "CREATE" and _is_unaccepted_request_create(ev, action_msg, input_obj):
-            review_reasons.append("possible_unaccepted_request")
+        review_reasons.extend(
+            _check_actor_and_ownership(ev, existing_target, input_obj, cited_msgs, current_user_id, local_context)
+        )
 
-        if op != "CREATE":
-            review_reasons.extend(_check_actor_authority(ev, existing_target, input_obj, action_msg))
-            if existing_target is not None and _detect_ambiguous_existing_candidates(ev, existing_list):
-                msg_blob = (action_msg.get("text", "") if action_msg else "")
-                if target_id not in msg_blob:
-                    review_reasons.append("ambiguous_existing_target_match")
+        # Preserve unresolved existing dependencies on UPDATE unless verified resolution evidence is present
+        existing_dep_blocked = (
+            op == "UPDATE"
+            and _has_existing_unresolved_dependency(existing_target)
+            and not _has_verified_evidence(DEPENDENCY_RESOLUTION_TYPES, target_id, local_context)
+        )
 
-        # Deduplicate while preserving order
+        if op != "CREATE" and existing_target is not None and _detect_ambiguous_existing_candidates(ev, existing_list):
+            msg_blob = (action_msg.get("text", "") if action_msg else "")
+            if target_id not in msg_blob:
+                review_reasons.append("ambiguous_existing_target_match")
+
         seen_r: set[str] = set()
         review_reasons = [r for r in review_reasons if not (r in seen_r or seen_r.add(r))]
 
@@ -889,6 +1053,7 @@ def schedule_events(
         trig_utc = tinfo["trigger_utc"]
         blocks_mutation = False
         preserves_alarm = op != "CREATE"
+        replaces_alarm = False
         closes = False
         requires_conf = False
         review_req = bool(review_reasons)
@@ -934,24 +1099,30 @@ def schedule_events(
             act = "HOLD_FOR_REVIEW"
             reason = review_reasons[0]
         elif op == "UPDATE":
-            eligible, block_reason = _is_alarm_eligible(ev, current_user_id, tinfo, review_reasons)
-            if block_reason == "conditional_dependency_pending":
+            if existing_dep_blocked:
                 act = "WAIT_DEPENDENCY"
-                reason = "conditional_update_pending"
-            elif block_reason == "tentative_not_firm":
-                act = "HOLD_TENTATIVE"
-                reason = "tentative_update_not_firm"
-            elif block_reason == "not_owned_by_current_user":
-                act = "WAITING_ON_OTHER"
-                reason = block_reason
-            elif not eligible:
-                act = "HOLD_FOR_REVIEW"
-                review_req = True
-                review_reasons.append("update_missing_future_trigger")
-                reason = "update_missing_future_trigger"
+                reason = "unresolved_existing_dependency_preserved"
             else:
-                act = "UPDATE"
-                reason = tinfo["reason"]
+                eligible, block_reason = _is_alarm_eligible(ev, current_user_id, tinfo, review_reasons)
+                if block_reason == "conditional_dependency_pending":
+                    act = "WAIT_DEPENDENCY"
+                    reason = "conditional_update_pending"
+                elif block_reason == "tentative_not_firm":
+                    act = "HOLD_TENTATIVE"
+                    reason = "tentative_update_not_firm"
+                elif block_reason == "not_owned_by_current_user":
+                    act = "WAITING_ON_OTHER"
+                    reason = block_reason
+                elif not eligible:
+                    act = "HOLD_FOR_REVIEW"
+                    review_req = True
+                    review_reasons.append("update_missing_future_trigger")
+                    reason = "update_missing_future_trigger"
+                else:
+                    act = "UPDATE"
+                    preserves_alarm = False
+                    replaces_alarm = True
+                    reason = tinfo["reason"]
         elif op == "MARK_UNBLOCKED":
             eligible, block_reason = _is_alarm_eligible(ev, current_user_id, tinfo, review_reasons)
             if block_reason == "conditional_dependency_pending":
@@ -994,7 +1165,6 @@ def schedule_events(
             reason = "confirmed_delegation"
 
         proposed = act
-        # Closures, transfers, and cancellations ALWAYS require human approval (even in hardened mode)
         human_approval_ops = {"COMPLETE", "DELEGATE", "CANCEL"}
         must_confirm = (
             (policy_mode == "pilot" and act in {"SCHEDULE", "UPDATE", "CANCEL", "COMPLETE", "BLOCK", "UNBLOCK", "DELEGATE", "MARK_CLAIMED"})
@@ -1026,11 +1196,14 @@ def schedule_events(
                     requires_confirmation=requires_conf,
                     blocks_state_mutation=blocks_mutation,
                     preserves_existing_alarm=preserves_alarm,
+                    replaces_existing_alarm=replaces_alarm,
                     closes_commitment=closes,
                     remind_now_eligible=tinfo["remind_now_eligible"],
                     review_reasons=review_reasons,
                     action_message_id=action_msg.get("id") if action_msg else None,
+                    source_revision=src_rev,
                     target_revision=target_rev,
+                    decision_id=did,
                     idempotency_key=idem_key,
                 )
             )

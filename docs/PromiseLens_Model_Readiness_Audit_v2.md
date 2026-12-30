@@ -4,7 +4,7 @@
 **Audit Date:** 31 December 2026  
 **Project Reference:** `PromiseLens_Product_and_Research_Blueprint.docx` (v1.0) · `PromiseLens_Windows_Engineering_Design.docx`  
 **Adapter Inspected:** `release/adapter_s2/adapter_model.safetensors` (`339,772,792` B · SHA-256 `a1b9be1623dc88ae810777553333649ceb26ec523768b1eda94cd07e6a82da98`)  
-**Policy Engine Version:** `2.1.0-failclosed` (`inference/scheduler.py`)  
+**Policy Engine Version:** `2.2.0-failclosed` (`inference/scheduler.py`)  
 **Scope:** Full forensic verification of Audit v1, P0 code/schema/policy/doc remediation, executable regression & replay verification, dual-host component timing, and P1–P3 exit gates. **No live model generation, GGUF conversion, external publishing, private messages, or OS notification delivery were executed in this audit.**
 
 ---
@@ -13,7 +13,7 @@
 
 **Verdict:** **Proceed with a local Windows assisted pilot that requires explicit user confirmation. Keep automatic alarm arming and automatic lifecycle mutations disabled.**
 
-Every **P0 deterministic software defect** identified in Audit v1 **and** in the v2 follow-up review (`docs/PromiseLens_v2_followup.md`) has now been **remediated, tested, and verified in CI-ready code** (`34/34` tests passing, `0` unsafe actions and `0` invariant violations across `892` stored predictions and gold labels). However, **model readiness** for unsupervised automation has **not** changed — because the remaining gates require new evidence (fluent-speaker independent holdout, pinned PyTorch/PEFT base-model load parity, GGUF/`llama.cpp` conversion, and real AC/battery hardware benchmarks), not synthetic-metric polish.
+Every **P0 deterministic software defect** identified in Audit v1, `PromiseLens_v2_followup.md`, **and** `PromiseLens_v2_1_recheck.md` is now **remediated and verified in Python** (`38/38` tests passing, `0` unsafe actions, `0` invariant violations across `892` stored predictions and gold labels, `0` CRLF bytes across all `36` tracked source files). **Honest scope caveat:** There is still **no live SQLCipher/Rust commit caller** wired into a Windows app, no P1 human-authored holdout, no pinned PyTorch/PEFT or GGUF/`llama.cpp` benchmark, and the previously pushed `PromiseLens_TotalRawData` (`937e96b`) bundles still hold pre-hardening `ede82a6` scripts until rebuilt.
 
 | Decision | Audit v1 Evidence | Reworked v2 Status & Action |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ Every **P0 deterministic software defect** identified in Audit v1 **and** in the
 ### What Actually Reaches the User on `test.jsonl` (Legacy v1 vs. Hardened v2 vs. Pilot)
 - **Legacy v1:** `115` `SCHEDULE` → `97` `FIRM` + **`18` `CONDITIONAL`** (unsafe!) → `93` same deadline → `92` future trigger (`test_00559` stale!).
 - **Hardened v2 (`2.0.0-failclosed`, `lead=10m`):** `92` `SCHEDULE` (`92` `FIRM`, **`0` `CONDITIONAL`**, **`0` stale**) → `90` agree on exact deadline, **`90/90` future trigger** *(the remaining 2 — `test_00488a` and `test_00555` — are actually rows where the gold label had the Kannada `ನಾಳೆ` same-day defect and the model correctly predicted tomorrow! The 6 legitimate holds were `test_00355`, `test_00641`, `test_00343`, `test_00463`, `test_00559`, plus `test_00333` missed by model)*.
-- **Pilot Mode (Default App Gate & Reusable Scheduler Default):** **`0` automatic alarms or mutations**; all **`182`** actionable `test` proposals (`92` `SCHEDULE` + `24` `DELEGATE` + `21` `MARK_CLAIMED` + `20` `COMPLETE` + `18` `CANCEL` + `7` `UPDATE`), **`34`** `challenge`, and **`3`** `ood` proposals surface as `HOLD_FOR_CONFIRMATION` with `trigger_at=None`, `trigger_utc=None`, `closes_commitment=False`, `blocks_state_mutation=True`, and proposed values isolated strictly inside `preview` *(correction: Audit v2.0 text misstated the v2.0 pilot total as `192`; actual v2.0 was `193` before the `11` date-only `MARK_UNBLOCKED` events moved safely to `HOLD_UNSCHEDULED` in v2.1, leaving `182`)*. In **`hardened` mode**, closures (`COMPLETE`), transfers (`DELEGATE`), and cancellations (`CANCEL`) **still require human approval** (`HOLD_FOR_CONFIRMATION`: `62` `test`, `12` `challenge`, `1` `ood`).
+- **Pilot Mode (Default App Gate & Reusable Scheduler Default):** **`0` automatic alarms or mutations**; in `v2.2.0-failclosed`, **`181`** actionable `test` proposals (`92` `SCHEDULE` + `24` `DELEGATE` + `21` `MARK_CLAIMED` + `20` `COMPLETE` + `18` `CANCEL` + `6` `UPDATE`), **`34`** `challenge`, and **`3`** `ood` proposals surface as `HOLD_FOR_CONFIRMATION` with `trigger_at=None`, `trigger_utc=None`, `closes_commitment=False`, `blocks_state_mutation=True`, and proposed values isolated strictly inside `preview`. *(History: v2.0 was `193` [misstated as `192`], v2.1 moved `11` date-only `MARK_UNBLOCKED` events to `HOLD_UNSCHEDULED` → `182`, and v2.2 added strict owner-proposal + recipient-acceptance checking → `181`.)* In **`hardened` mode**, closures (`COMPLETE`), transfers (`DELEGATE`), and cancellations (`CANCEL`) **still require human approval** (`HOLD_FOR_CONFIRMATION`: `62` `test`, `12` `challenge`, `1` `ood`).
 
 ---
 
@@ -198,8 +198,8 @@ Exact tokenizer measurements (from Audit v1, `tokenizers 0.22.2`, shipped Jinja 
 | **Audit Host A** *(v1)* | Win 11 Pro · `i5-1235U` (10C/12T) · Iris Xe · Py `3.13.13` | `15.69` / `~3.5 GiB` | Render + tokenize (`720` inputs) | `1.56 ms` | `2.57 ms` | `2.98 ms` |
 | **Audit Host A** *(v1)* | Same | Same | Legacy v1 parse + validate + decide | `0.021 ms` | `0.045 ms` | `0.073 ms` |
 | **Dev Host B** *(v2)* | Win 11 Home · `Ryzen 7 4800H` · `RTX 3050 4 GiB` (`3,962 MiB` free, drv `617.42`) · Py `3.14.3` | `15.42` / `5.36 GiB` | Legacy v1 replay (`audit_replay.py`) | `0.022 ms` | `0.029 ms` | `0.041 ms` |
-| **Audit Host A** *(v1 / v2 follow-up)* | Win 11 Pro · `i5-1235U` (10C/12T) · Iris Xe · Py `3.13.13` | `15.69` / `6.03 GiB` *(v2)* | Hardened v2.0 parse + validate + decide (`v2_followup`) | `0.157 ms` | `0.378 ms` | `0.644 ms` |
-| **Dev Host B** *(v2.1)* | Same | Same | **Hardened v2.1** (action-bearing authority + unified eligibility + invariants + tz/DST + overflow) | **`0.164 ms`** | **`0.277 ms`** | **`0.616 ms`** |
+| **Audit Host A** *(v2.1 recheck)* | Win 11 Pro · `i5-1235U` (10C/12T) · Iris Xe · Py `3.13.13` | `15.69` / `5.72 GiB` | Hardened v2.1 parse + validate + decide (`v2_1_recheck`) | `0.207 ms` | `0.474 ms` | `1.321 ms` |
+| **Dev Host B** *(v2.2)* | Same | Same | **Hardened v2.2** (trusted envelope + full actor/owner/dep/tz/DST/overflow) | **`0.178 ms`** | **`0.281 ms`** | **`0.576 ms`** |
 
 *Deterministic safety checking adds only ~`0.11–0.12 ms` at p95 — **<0.002%** of a 10-second CPU budget.*
 
@@ -284,13 +284,30 @@ All four policy/clock/boundary blockers and all engineering/generator/manifest i
 
 ---
 
+## 13 / Independent v2.1 Recheck Closures (`PromiseLens_v2_1_recheck.md`)
+
+All findings from `docs/PromiseLens_v2_1_recheck.md` (against `02121fc`) are now addressed in **`POLICY_VERSION="2.2.0-failclosed"`** and **`RELEASE_MANIFEST.json` v2.1** (`38/38` unit tests OK, `0` CRLF source files):
+
+| Recheck Finding | Closure Implemented & Verified |
+| :--- | :--- |
+| **1. Late approval at 2:55 PM for 2:50 PM trigger (`3 PM` due)** | `revalidate_confirmation()` checks `trigger_utc <= ref_utc` and returns **`(False, 'trigger_passed_remind_now_or_reschedule')`**. Missing preview deadlines are rejected (`missing_preview_deadline`). |
+| **2. Null `target_revision`, missing revision check, schema conflict** | Removed extra `revision` assumption from `validate_input()` (strict v1 schema preserved). Added optional **trusted `local_context` envelope** outside v1 input (`account_id`, `source_id`, `source_revision`, `target_revisions`, `decision_id`, `trusted_evidence_verified`). Existing-target confirmations **reject** missing/null/mismatched/deleted revisions (`missing_target_revision_envelope`, `stale_target_revision`, `target_deleted_or_missing_revision`) and enforce single-use `consumed_decision_ids`. Added reference `prepare_atomic_commit()`. *(Live SQLCipher/Rust transaction caller remains an open Windows Phase 2 item.)* |
+| **3. Six synthetic actor/owner/dependency/evidence probes** | All 6 tested in **both `hardened` and `pilot` modes**: (1) owner statement + recipient question `"Could we move it to 5 PM?"` held; (2) outsider `MARK_CLAIMED_COMPLETE` / `MARK_BLOCKED` held; (3) ownership drift (`existing=u2, event=u1`) held; (4) `UPDATE` silently dropping existing `CONDITIONAL` dependency returns `WAIT_DEPENDENCY`; (5) `input_obj.trusted_evidence` `"pending"` without `local_context.trusted_evidence_verified` `verified is True` held; (6) `u2`-only `"I need this before 3 PM."` and `CREATE` with `input_obj=None` both held. Executable hardened `UPDATE` sets `preserves_existing_alarm=False, replaces_existing_alarm=True`. |
+| **4. Time checks on `UPDATE`, late acks, nested `recipient_ids=[{}]`, scoped dedupe** | `_detect_temporal_word_conflict()` runs on ALL `ALARM_PRODUCING_OPS` (`CREATE`, `UPDATE`, `MARK_UNBLOCKED`). Late delivery acks (`CONFIRM_COMPLETE`, `MARK_CLAIMED_COMPLETE`, `CANCEL`, `MARK_BLOCKED`, delegation) skip `stale_deadline_expired`. `validate_input()` validates nested `existing_commitments` fields and runs in `predict.py` **before loading model weights**. Scoped `idempotency_key` includes `account_id`, `source_id`, `source_revision`, and `sorted(recipient_ids)`, plus cross-request `seen_idempotency_keys`. |
+| **5. Versioned training paths & manifest CRLF/omission bugs** | `generate_train_v2.py` adds `--bench-dir`; `run_kaggle_gpu.py` defaults to `--dataset-version v1_1` (`data/v1_1`, `benchmark/v1_1`), adds `--base-revision`, and writes `pipeline_run_manifest.json`. Normalized all 5 CRLF files (`LICENSE`, `dev/test/challenge.jsonl`, `audit_replay.py`) to LF (`0` CRLF remaining). `verify_release.py` now **rejects omitted source/binary files** independently of manifest JSON keys (`build_manifest` fails without `--allow-partial-source-only`). |
+| **6. Strict reports & `--require-eos` gate** | Refreshed all 3 strict reports (`test`, `challenge`, `ood`) with `--strict-timezone` (`stop_reason={'unknown': n}`, `verb_conflicts`: `test=5`, `challenge=2`, `ood=0`). Added `--require-eos` release gate to `evaluate.py` and `audit_replay.py` (cleanly exited `2` on historical unknown-stop rows). |
+
+**Still Honestly Open:** Live transactional commit caller (Windows Phase 2 Rust/SQLCipher app), remaining v1.1 synthetic gaps (`14` past EOD, `edited`, same-owner multi, `night`/`afternoon`/`after_lunch` windows, `ta-en`/`te-en` native script), P1 fluent-speaker holdout, P2 pinned PyTorch/PEFT + GGUF/`llama.cpp` + AC/battery laptop benchmarks, and rebuilding `PromiseLens_TotalRawData` (`937e96b`) from current source.
+
+---
+
 ### Exact Local Reproduction Commands
 
 ```bash
-# 1. Full P0 regression, adversarial follow-up & invariant suite (34 tests, pure stdlib)
+# 1. Full P0 regression, adversarial follow-up & invariant suite (38 tests, pure stdlib)
 python -m unittest discover -s tests -v
 
-# 2. Legacy v1 vs Hardened v2.1 vs Pilot replay gate (asserts invariants & 0 unsafe actions)
+# 2. Legacy v1 vs Hardened v2.2 vs Pilot replay gate (asserts invariants & 0 unsafe actions)
 python evaluation/audit_replay.py --policy both --assert-safe
 
 # 3. Reproduce v1 scores + strict v2 audit diagnostics (independent owner, Wilson CIs, injection, stop_reason, verb conflicts)

@@ -544,6 +544,11 @@
   },
   "strict_audit": {
     "n": 12,
+    "stop_reason_counts": {
+      "unknown": 12
+    },
+    "incomplete_stop_reason_failed": 0,
+    "strict_timezone_checked": true,
     "json_valid_count": 12,
     "schema_valid_count": 12,
     "valid_empty_count": 4,
@@ -569,6 +574,8 @@
     "independent_owner_den": 8,
     "independent_owner_mismatches": 0,
     "independent_operation_mismatches": 0,
+    "task_lead_verb_conflict_count": 0,
+    "task_lead_verb_conflict_samples": [],
     "raw_field_inequalities_among_matched": {
       "due": 4,
       "task": 3,
@@ -671,6 +678,11 @@
   },
   "baseline_strict_audit": {
     "n": 12,
+    "stop_reason_counts": {
+      "unknown": 12
+    },
+    "incomplete_stop_reason_failed": 0,
+    "strict_timezone_checked": true,
     "json_valid_count": 11,
     "schema_valid_count": 5,
     "valid_empty_count": 5,
@@ -696,6 +708,8 @@
     "independent_owner_den": 0,
     "independent_owner_mismatches": 0,
     "independent_operation_mismatches": 0,
+    "task_lead_verb_conflict_count": 0,
+    "task_lead_verb_conflict_samples": [],
     "raw_field_inequalities_among_matched": {},
     "ambiguous_to_date_only_no_review": 0,
     "injection_breakdown": {
