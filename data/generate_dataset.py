@@ -324,8 +324,8 @@ PHRASES = {
         "ask": ["{obj} kalisthira please?", "Can you send the {obj}?"],
         "accept": ["Sari, {due} {obj} kalisthini.", "Ok, {due} update kodthini."],
         "short_accept": ["Sari, {due}.", "Okay {due} madthini."],
-        # v1.1 fix: removed hardcoded "ನಾಳೆ ... ({due})." which contradicted same-day/EOD {due} values in v1 (15 train / 17 train_v2 / 5 test / 1 challenge rows). Frozen v1 splits are preserved unmodified.
-        "explicit": ["Naanu {due} {obj} update kodthini.", "Naanu {due} {obj} kalisthini."],
+        # v1.1 fix: keep native Kannada script while driving date strictly from {due} (no hardcoded "ನಾಳೆ"!). Frozen v1 splits are preserved unmodified.
+        "explicit": ["Naanu {due} {obj} update kodthini.", "{due} {obj} ಕಳಿಸ್ತೀನಿ."],
         "voluntary": ["Bidi naanu nodkothini, {due} {obj} kalisthini."],
         "conditional": ["{cond}, {due} {obj} kalisthini."],
         "tentative": ["Try madthini, {obj} {due} pakka illa.", "Maybe {due} {obj} agbahudu."],
@@ -362,8 +362,8 @@ PHRASES = {
         "ask": ["{obj} ayakkumo please?", "Can you share the {obj}?"],
         "accept": ["Sheri, {due} {obj} ayakkam.", "Ok, {due} send cheyyam."],
         "short_accept": ["Sheri, {due}.", "Done {due}."],
-        # v1.1 fix: removed hardcoded "നാളെ ... ({due})." which contradicted same-day/EOD {due} values in v1. Frozen v1 splits are preserved unmodified.
-        "explicit": ["Njan {due} {obj} send cheyyam.", "Njan {due} {obj} ayakkam."],
+        # v1.1 fix: keep native Malayalam script while driving date strictly from {due} (no hardcoded "നാളെ"!). Frozen v1 splits are preserved unmodified.
+        "explicit": ["Njan {due} {obj} send cheyyam.", "{due} {obj} അയക്കാം."],
         "voluntary": ["Vitto njan nokkam, {due} {obj} ayakkam."],
         "conditional": ["{cond}, {due} {obj} ayakkam."],
         "tentative": ["Try cheyyam, {obj} {due} urappilla."],
@@ -1028,7 +1028,37 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
 
 
 def main() -> None:
-    out_dir = ROOT / "data"
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Generate PromiseLens synthetic splits (protects frozen v1 by default)")
+    parser.add_argument("--out-data-dir", type=Path, default=ROOT / "data" / "v1_1")
+    parser.add_argument("--out-bench-dir", type=Path, default=ROOT / "benchmark" / "v1_1")
+    parser.add_argument("--overwrite-v1", action="store_true", help="Explicitly allow writing into frozen v1 data/ and benchmark/ roots")
+    args = parser.parse_args()
+
+    frozen_targets = {
+        (ROOT / "data" / "train.jsonl").resolve(),
+        (ROOT / "data" / "pilot_150.jsonl").resolve(),
+        (ROOT / "benchmark" / "dev.jsonl").resolve(),
+        (ROOT / "benchmark" / "test.jsonl").resolve(),
+        (ROOT / "benchmark" / "challenge.jsonl").resolve(),
+    }
+    planned = {
+        (args.out_data_dir / "train.jsonl").resolve(),
+        (args.out_data_dir / "pilot_150.jsonl").resolve(),
+        (args.out_bench_dir / "dev.jsonl").resolve(),
+        (args.out_bench_dir / "test.jsonl").resolve(),
+        (args.out_bench_dir / "challenge.jsonl").resolve(),
+    }
+    if (planned & frozen_targets) and not args.overwrite_v1:
+        raise RuntimeError(
+            "Refusing to overwrite frozen v1 benchmark/training files! "
+            "Write to a versioned directory (default: data/v1_1 and benchmark/v1_1) "
+            "or pass --overwrite-v1 explicitly."
+        )
+
+    out_dir = args.out_data_dir
+    bench_dir = args.out_bench_dir
     train = _generate_split("train", 3200, TASKS_TRAIN, seed=101)
     dev = _generate_split("dev", 360, TASKS_DEV, seed=202)
     test = _generate_split("test", 720, TASKS_TEST, seed=303)
@@ -1048,9 +1078,9 @@ def main() -> None:
 
     _write_jsonl(out_dir / "train.jsonl", train)
     _write_jsonl(out_dir / "pilot_150.jsonl", pilot)
-    _write_jsonl(ROOT / "benchmark" / "dev.jsonl", dev)
-    _write_jsonl(ROOT / "benchmark" / "test.jsonl", test)
-    _write_jsonl(ROOT / "benchmark" / "challenge.jsonl", challenge)
+    _write_jsonl(bench_dir / "dev.jsonl", dev)
+    _write_jsonl(bench_dir / "test.jsonl", test)
+    _write_jsonl(bench_dir / "challenge.jsonl", challenge)
 
     # Adaption-ready prompt/completion exports (NO dev/test/challenge rows ever!)
     sys_prompt = (ROOT / "schema" / "system_prompt.txt").read_text(encoding="utf-8").strip()
@@ -1071,7 +1101,7 @@ def main() -> None:
     ]
     _write_jsonl(out_dir / "adaption_train_with_sys.jsonl", adaption_with_sys)
 
-    print("Generated:")
+    print(f"Generated into {out_dir} & {bench_dir}:")
     for label, rs in [("train", train), ("pilot_150", pilot), ("dev", dev), ("test", test), ("challenge", challenge)]:
         langs = Counter(x["metadata"]["language"] for x in rs)
         print(f"  {label}: {len(rs)} rows | langs={dict(langs.most_common())}")

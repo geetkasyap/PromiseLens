@@ -26,6 +26,21 @@ from validator import _conv_fingerprint  # noqa: E402
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Generate targeted v2 training split (protects frozen v1 by default)")
+    parser.add_argument("--out-dir", type=Path, default=ROOT / "data" / "v1_1")
+    parser.add_argument("--overwrite-v1", action="store_true", help="Explicitly allow writing into data/train_v2_2000.jsonl")
+    args = parser.parse_args()
+
+    full_path = args.out_dir / "train_v2_2000.jsonl"
+    adapt_path = args.out_dir / "adaption_train_v2_2000.jsonl"
+    frozen_v1 = {(ROOT / "data" / "train_v2_2000.jsonl").resolve(), (ROOT / "data" / "adaption_train_v2_2000.jsonl").resolve()}
+    if ({full_path.resolve(), adapt_path.resolve()} & frozen_v1) and not args.overwrite_v1:
+        raise RuntimeError(
+            "Refusing to overwrite frozen v1 training files! Use default data/v1_1 or pass --overwrite-v1 explicitly."
+        )
+    args.out_dir.mkdir(parents=True, exist_ok=True)
     rng = random.Random(2026)
 
     # Load ALL existing eval fingerprints so Run 2 has ZERO cross-split leakage!
@@ -85,8 +100,6 @@ def main() -> None:
     rng.shuffle(rows)
     sys_prompt = (ROOT / "schema" / "system_prompt.txt").read_text(encoding="utf-8").strip()
 
-    full_path = ROOT / "data" / "train_v2_2000.jsonl"
-    adapt_path = ROOT / "data" / "adaption_train_v2_2000.jsonl"
     with full_path.open("w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")

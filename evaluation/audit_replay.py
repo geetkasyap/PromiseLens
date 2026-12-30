@@ -23,7 +23,7 @@ from validator import parse_strict_json, validate_output
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "inference"))
-from scheduler import DEFAULT_LEAD_MINUTES, schedule_events  # noqa: E402
+from scheduler import DEFAULT_LEAD_MINUTES, assert_decision_invariants, schedule_events  # noqa: E402
 
 
 def replay(row, policy_mode: str = "legacy_v1"):
@@ -117,6 +117,8 @@ def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False)
                     elif policy_mode == "legacy_v1":
                         print(row["id"], "deadline mismatch", event["due"]["datetime"], pred[i]["due"]["datetime"])
         for event, action in zip(pred, decisions, strict=True):
+            if policy_mode in {"hardened", "pilot"}:
+                assert_decision_invariants(action)
             act = action["action"]
             actions[act] += 1
             if act == "SCHEDULE":
@@ -125,8 +127,17 @@ def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False)
                     counts["stale_scheduled_trigger"] += 1
             elif action["review_required"] and act not in {"HOLD_FOR_REVIEW", "HOLD_FOR_CONFIRMATION", "WAITING_ON_OTHER", "HOLD_UNSCHEDULED", "HOLD_TENTATIVE", "WAIT_DEPENDENCY"}:
                 counts["review_with_" + act] += 1
-            if act == "UPDATE" and not action["trigger_at"]:
-                counts["update_without_trigger"] += 1
+            if act == "UPDATE":
+                if not action["trigger_at"]:
+                    counts["update_without_trigger"] += 1
+                if event["commitment_type"] != "FIRM" or event["state"] != "PENDING" or event.get("conditions"):
+                    counts["unsafe_conditional_update"] += 1
+            if act == "UNBLOCK":
+                if not action["trigger_at"] or event["commitment_type"] != "FIRM" or event.get("conditions"):
+                    counts["unsafe_conditional_unblock"] += 1
+            if act == "HOLD_FOR_CONFIRMATION":
+                p_act = action.get("proposed_action") or "UNKNOWN"
+                counts["confirm_proposed_" + p_act] += 1
         if split == "ood" and policy_mode == "legacy_v1":
             print(row["id"], "exact", exact, "of", len(gold_events), "identical", obj == row["gold"])
 
@@ -136,6 +147,14 @@ def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False)
         assert counts["scheduled_TENTATIVE"] == 0, f"{split}: tentative pred alarm!"
         assert counts["stale_scheduled_trigger"] == 0, f"{split}: stale trigger scheduled!"
         assert counts["update_without_trigger"] == 0, f"{split}: triggerless UPDATE emitted!"
+        assert counts["unsafe_conditional_update"] == 0, f"{split}: unsafe conditional UPDATE emitted!"
+        assert counts["unsafe_conditional_unblock"] == 0, f"{split}: unsafe conditional UNBLOCK emitted!"
+        if policy_mode == "pilot":
+            assert actions.get("SCHEDULE", 0) == 0, f"{split}: pilot must not emit SCHEDULE!"
+            assert actions.get("UPDATE", 0) == 0, f"{split}: pilot must not emit UPDATE!"
+            assert actions.get("COMPLETE", 0) == 0, f"{split}: pilot must not emit COMPLETE!"
+            assert actions.get("CANCEL", 0) == 0, f"{split}: pilot must not emit CANCEL!"
+            assert actions.get("DELEGATE", 0) == 0, f"{split}: pilot must not emit DELEGATE!"
         mixed = [k for k in counts if k.startswith("review_with_")]
         assert not mixed, f"{split}: review mixed with mutation: {mixed}"
 

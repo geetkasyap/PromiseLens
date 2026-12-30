@@ -6,7 +6,7 @@
 **Readiness Status:** **Assisted pilot with explicit user confirmation** (automatic alarms & mutations disabled until P1/P2 exit gates pass — see `docs/PromiseLens_Model_Readiness_Audit_v2.md`)  
 **License:** Apache 2.0 (full text in [LICENSE](LICENSE))
 
-**PromiseLens-4B-MX** is a specialized open-weight 4B LoRA adapter (`Qwen/Qwen3.5-4B` base) that converts multilingual and code-mixed conversations directly into strict, schema-validated JSON commitment lifecycle events (`schema_version: "1.0"`)—with **no translation hop** and **zero external side effects**. A deterministic, fail-closed policy engine (`inference/scheduler.py`, `POLICY_VERSION="2.0.0-failclosed"`, `lead_minutes=10`) owns state, time arithmetic, authority checks, review holds, and reminder scheduling.
+**PromiseLens-4B-MX** is a specialized open-weight 4B LoRA adapter (`Qwen/Qwen3.5-4B` base) that converts multilingual and code-mixed conversations directly into strict, schema-validated JSON commitment lifecycle events (`schema_version: "1.0"`)—with **no translation hop** and **zero external side effects**. A deterministic, fail-closed policy engine (`inference/scheduler.py`, `POLICY_VERSION="2.1.0-failclosed"`, `lead_minutes=10`, default `policy_mode="pilot"`) owns state, time arithmetic, action-bearing authority checks, review holds, and reminder scheduling.
 
 ## Verified Benchmark Results (`PromiseBench-MX-v1`)
 
@@ -41,10 +41,9 @@ All evaluations use identical prompts (`schema/system_prompt.txt`), greedy deter
 ## P0 Engineering Hardening (Post-Audit v2)
 Following the [Model Readiness Audit v2](docs/PromiseLens_Model_Readiness_Audit_v2.md):
 - **Fail-closed parser (`evaluation/validator.py`):** Rejects duplicate JSON keys, `NaN`/`Infinity`, oversized/deeply-nested payloads, and unhashable/malformed types (zero crashes); validates IANA timezones, DST gaps/folds, and offset consistency.
-- **Single-outcome policy engine (`inference/scheduler.py`, `2.0.0-failclosed`):** Default `lead_minutes=10` (aligned with Blueprint & Windows Design). Blocks all `18` (`test`) + `3` (`challenge`) conditional alarms, `1` stale post-cutoff `EOD` trigger (`test_00559`), `24` review+mutation mixed signals, and `14` triggerless `UPDATE` drops. Separates `WAITING_ON_OTHER`, `WAIT_DEPENDENCY`, `HOLD_TENTATIVE`, `HOLD_UNSCHEDULED`, `HOLD_FOR_REVIEW`, and `HOLD_FOR_CONFIRMATION` (`pilot` mode).
-- **Strict evaluation & data audits:** `evaluation/evaluate.py --strict-audit` (independent owner/op matching, Wilson 95% CIs, injection attribution), `evaluation/data_audit.py` (template masking, native-script coverage, `ನಾಳೆ`/`നാളെ` contradiction scan), `evaluation/verify_release.py` (`RELEASE_MANIFEST.json`), `evaluation/benchmark_runtime.py`.
-- **Hardened CLI & training:** `inference/predict.py` and `evaluation/colab_eval.py` disable `trust_remote_code` by default, align tokenizer with the adapter, default `max_new_tokens=320` (avoiding 2-event truncation at `256`), reject silent CPU `float32` OOM & silent `2048`-token truncation, and record content-free run manifests. `training/stage2_qlora_polish.py` now reflects a faithful reconstructed port of the live Colab T4 recipe.
-- **Tests & CI:** `tests/test_promiselens_p0.py` + `.github/workflows/ci.yml`.
+- **Single-outcome policy engine (`inference/scheduler.py`, `2.1.0-failclosed`):** Default `lead_minutes=10`, default `policy_mode="pilot"` (clean `preview`, zero triggers/closures on holds). Action-bearing message authority (no contextual-speaker authorization), typed `trusted_evidence`, unified alarm eligibility across `CREATE`/`UPDATE`/`MARK_UNBLOCKED`, duplicate `CREATE` idempotency, DST-safe named-zone trigger conversion, live UTC commit clock, and human approval required for closures/transfers/cancels. Blocks all `18` (`test`) + `3` (`challenge`) conditional alarms, `1` stale trigger, `24` review+mutation mixed signals, and `14` triggerless `UPDATE`s.
+- **Strict evaluation, native-script QA & manifests:** `evaluation/evaluate.py --strict-audit --strict-timezone` (independent owner/op matching, Wilson 95% CIs, injection attribution, `stop_reason` failure tracking, verb-conflict check), `evaluation/data_audit.py` (per-language native-script regression check), `.gitattributes` LF enforcement, `RELEASE_MANIFEST.json` v2 (`--verify-source`, `--verify`, `--verify-bundle`), `tests/test_promiselens_p0.py` (**34/34 PASS**), and `.github/workflows/ci.yml`.
+- **Generators protect frozen v1:** `data/generate_dataset.py` and `data/generate_train_v2.py` keep native Kannada/Malayalam script without hardcoded `"ನಾಳೆ"`/`"നാളെ"`, default to `data/v1_1` & `benchmark/v1_1`, and refuse to overwrite frozen v1 splits without `--overwrite-v1`.
 
 ## Quickstart (Verified Paths)
 ```bash
@@ -52,7 +51,8 @@ Following the [Model Readiness Audit v2](docs/PromiseLens_Model_Readiness_Audit_
 python -m unittest discover -s tests -v
 python evaluation/audit_replay.py --policy both --assert-safe
 
-# 2. Verify release manifest SHA-256 hashes & safetensors header
+# 2. Verify release manifest v2 (source subset on every checkout; full binary check + bundle check)
+python evaluation/verify_release.py --verify-source RELEASE_MANIFEST.json
 python evaluation/verify_release.py --verify RELEASE_MANIFEST.json
 
 # 3. Run strict audit evaluation (keeps v1 scores intact + adds independent metrics)

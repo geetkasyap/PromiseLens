@@ -736,6 +736,11 @@
   },
   "strict_audit": {
     "n": 720,
+    "stop_reason_counts": {
+      "unknown": 720
+    },
+    "incomplete_stop_reason_failed": 0,
+    "strict_timezone_checked": true,
     "json_valid_count": 720,
     "schema_valid_count": 720,
     "valid_empty_count": 174,
@@ -761,6 +766,14 @@
     "independent_owner_den": 557,
     "independent_owner_mismatches": 0,
     "independent_operation_mismatches": 0,
+    "task_lead_verb_conflict_count": 5,
+    "task_lead_verb_conflict_samples": [
+      "test_00065:confirm->send",
+      "test_00143:send->submit",
+      "test_00298b:review->send",
+      "test_00352:confirm->send",
+      "test_00387b:update->send"
+    ],
     "raw_field_inequalities_among_matched": {
       "due": 20,
       "task": 20,
@@ -883,6 +896,11 @@
   },
   "baseline_strict_audit": {
     "n": 720,
+    "stop_reason_counts": {
+      "unknown": 720
+    },
+    "incomplete_stop_reason_failed": 0,
+    "strict_timezone_checked": true,
     "json_valid_count": 689,
     "schema_valid_count": 332,
     "valid_empty_count": 332,
@@ -908,6 +926,8 @@
     "independent_owner_den": 0,
     "independent_owner_mismatches": 0,
     "independent_operation_mismatches": 0,
+    "task_lead_verb_conflict_count": 0,
+    "task_lead_verb_conflict_samples": [],
     "raw_field_inequalities_among_matched": {},
     "ambiguous_to_date_only_no_review": 0,
     "injection_breakdown": {

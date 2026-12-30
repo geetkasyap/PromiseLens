@@ -32,11 +32,13 @@ VALID_WINDOWS = {"morning", "afternoon", "evening", "night", "after_lunch", "eod
 ISO_DT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$")
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
-# Fail-closed resource guards against malformed or adversarial payloads
+# Fail-closed resource & contract guards (single source of truth across CLI, eval, and policy)
 MAX_RAW_OUTPUT_BYTES = 65_536
 MAX_INPUT_BYTES = 262_144
 MAX_JSON_DEPTH = 32
 MAX_EVENTS_PER_OUTPUT = 64
+DEFAULT_MAX_PROMPT_TOKENS = 1500
+DEFAULT_MAX_NEW_TOKENS = 320
 
 EVENT_REQUIRED_KEYS = {
     "operation",
@@ -107,7 +109,7 @@ def validate_timezone_name(tz_name: str) -> str | None:
 
 
 def check_datetime_tz_consistency(dt_str: str, tz_name: str | None) -> tuple[bool, list[str]]:
-    """Parse ISO-8601 datetime with offset and detect offset mismatch, DST fold, or DST gap."""
+    """Parse ISO-8601 datetime with offset; detect offset mismatch, DST fold/gap, or overflow."""
     flags: list[str] = []
     if not isinstance(dt_str, str) or not ISO_DT_RE.match(dt_str):
         return False, ["invalid_iso_datetime"]
@@ -117,27 +119,130 @@ def check_datetime_tz_consistency(dt_str: str, tz_name: str | None) -> tuple[boo
         return False, ["unparseable_iso_datetime"]
     if dt.tzinfo is None:
         return False, ["missing_tz_offset"]
+    try:
+        _ = dt.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        return False, ["out_of_range_datetime"]
     if tz_name and ZoneInfo is not None:
         tz_err = validate_timezone_name(tz_name)
         if tz_err is not None:
             return False, [tz_err]
         zi = timezone.utc if tz_name in {"UTC", "Z"} else ZoneInfo(tz_name)
-        naive = dt.replace(tzinfo=None)
-        dt_f0 = naive.replace(tzinfo=zi, fold=0)
-        dt_f1 = naive.replace(tzinfo=zi, fold=1)
-        off0 = dt_f0.utcoffset()
-        off1 = dt_f1.utcoffset()
-        # DST gap check (non-existent local time): round-trip through UTC changes wall clock
-        rt0 = dt_f0.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
-        rt1 = dt_f1.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
-        if rt0 != naive and rt1 != naive:
-            flags.append("dst_nonexistent_local_time")
-        elif off0 != off1 and dt_f0.astimezone(timezone.utc) != dt_f1.astimezone(timezone.utc):
-            flags.append("dst_ambiguous_fold_time")
-        expected_off = dt.astimezone(zi).utcoffset()
-        if dt.utcoffset() != expected_off:
-            flags.append(f"timezone_offset_mismatch:got={dt.utcoffset()},expected={expected_off}")
+        try:
+            naive = dt.replace(tzinfo=None)
+            dt_f0 = naive.replace(tzinfo=zi, fold=0)
+            dt_f1 = naive.replace(tzinfo=zi, fold=1)
+            off0 = dt_f0.utcoffset()
+            off1 = dt_f1.utcoffset()
+            rt0 = dt_f0.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
+            rt1 = dt_f1.astimezone(timezone.utc).astimezone(zi).replace(tzinfo=None)
+            if rt0 != naive and rt1 != naive:
+                flags.append("dst_nonexistent_local_time")
+            elif off0 != off1 and dt_f0.astimezone(timezone.utc) != dt_f1.astimezone(timezone.utc):
+                flags.append("dst_ambiguous_fold_time")
+            expected_off = dt.astimezone(zi).utcoffset()
+            if dt.utcoffset() != expected_off:
+                flags.append(f"timezone_offset_mismatch:got={dt.utcoffset()},expected={expected_off}")
+        except (OverflowError, ValueError):
+            return False, ["out_of_range_datetime"]
     return True, flags
+
+
+def validate_input(input_obj: Any, *, strict_timezone: bool = True) -> list[str]:
+    """Validate PromiseLens v1.0 input payload before policy evaluation (never crashes)."""
+    errors: list[str] = []
+    if not isinstance(input_obj, dict):
+        return ["input must be a JSON object"]
+    if not _check_json_depth(input_obj, MAX_JSON_DEPTH):
+        return ["input exceeds maximum nesting depth or contains non-finite numbers"]
+    if input_obj.get("schema_version") != "1.0":
+        errors.append(f"input.schema_version invalid: {input_obj.get('schema_version')!r}")
+    tz_name = input_obj.get("timezone")
+    if not _is_hashable_str(tz_name):
+        errors.append("input.timezone must be non-empty string")
+    elif strict_timezone:
+        tz_err = validate_timezone_name(tz_name)
+        if tz_err is not None:
+            errors.append(f"input.timezone invalid: {tz_err}")
+
+    parts = input_obj.get("participants")
+    part_ids: set[str] = set()
+    if not isinstance(parts, list) or not parts:
+        errors.append("input.participants must be non-empty list")
+    else:
+        for i, p in enumerate(parts):
+            if not isinstance(p, dict) or not _is_hashable_str(p.get("id")):
+                errors.append(f"input.participants[{i}].id must be non-empty string")
+                continue
+            pid = p["id"]
+            if pid in part_ids:
+                errors.append(f"input.participants duplicate id: {pid!r}")
+            part_ids.add(pid)
+
+    cur_uid = input_obj.get("current_user_id")
+    if not _is_hashable_str(cur_uid):
+        errors.append("input.current_user_id must be non-empty string")
+    elif part_ids and cur_uid not in part_ids:
+        errors.append(f"input.current_user_id unknown participant: {cur_uid!r}")
+
+    msgs = input_obj.get("messages")
+    msg_ids: set[str] = set()
+    if not isinstance(msgs, list) or not msgs:
+        errors.append("input.messages must be non-empty list")
+    else:
+        for i, m in enumerate(msgs):
+            if not isinstance(m, dict):
+                errors.append(f"input.messages[{i}] must be object")
+                continue
+            mid = m.get("id")
+            if not _is_hashable_str(mid):
+                errors.append(f"input.messages[{i}].id must be non-empty string")
+            elif mid in msg_ids:
+                errors.append(f"input.messages duplicate id: {mid!r}")
+            else:
+                msg_ids.add(mid)
+            sp = m.get("speaker_id")
+            if not _is_hashable_str(sp):
+                errors.append(f"input.messages[{i}].speaker_id must be non-empty string")
+            elif part_ids and sp not in part_ids:
+                errors.append(f"input.messages[{i}].speaker_id unknown participant: {sp!r}")
+            ts = m.get("timestamp")
+            ok_ts, ts_flags = check_datetime_tz_consistency(ts, None)
+            if not ok_ts:
+                errors.append(f"input.messages[{i}].timestamp invalid: {ts_flags[0]} ({ts!r})")
+            if not isinstance(m.get("text"), str):
+                errors.append(f"input.messages[{i}].text must be string")
+
+    existing = input_obj.get("existing_commitments")
+    if not isinstance(existing, list):
+        errors.append("input.existing_commitments must be list")
+    else:
+        seen_cids: set[str] = set()
+        for i, c in enumerate(existing):
+            if not isinstance(c, dict) or not _is_hashable_str(c.get("id")):
+                errors.append(f"input.existing_commitments[{i}].id must be non-empty string")
+                continue
+            cid = c["id"]
+            if cid in seen_cids:
+                errors.append(f"input.existing_commitments duplicate id: {cid!r}")
+            seen_cids.add(cid)
+            if "revision" in c and (isinstance(c["revision"], bool) or not isinstance(c["revision"], int) or c["revision"] < 0):
+                errors.append(f"input.existing_commitments[{i}].revision must be non-negative int")
+
+    trusted = input_obj.get("trusted_evidence")
+    if trusted is not None:
+        if not isinstance(trusted, list):
+            errors.append("input.trusted_evidence must be list")
+        else:
+            for i, te in enumerate(trusted):
+                if not isinstance(te, dict):
+                    errors.append(f"input.trusted_evidence[{i}] must be object")
+                    continue
+                for rk in ("type", "commitment_id", "detail"):
+                    if not _is_hashable_str(te.get(rk)):
+                        errors.append(f"input.trusted_evidence[{i}].{rk} must be non-empty string")
+
+    return errors
 
 
 def parse_strict_json(raw: str, max_bytes: int = MAX_RAW_OUTPUT_BYTES) -> tuple[Any | None, str | None]:

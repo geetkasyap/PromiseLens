@@ -16,6 +16,7 @@ import hashlib
 import json
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 sys.path.insert(0, str(ROOT / "inference"))
 
 from scheduler import DEFAULT_LEAD_MINUTES, schedule_events  # noqa: E402
-from validator import parse_and_validate  # noqa: E402
+from validator import DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_PROMPT_TOKENS, parse_and_validate  # noqa: E402
 
 
 def _sha256_file(path: Path) -> str:
@@ -100,8 +101,9 @@ def main() -> int:
     parser.add_argument("--revision", default=None, help="Pinned HF commit SHA / revision for base model")
     parser.add_argument("--adapter", type=Path, default=None, help="Optional PEFT LoRA adapter dir")
     parser.add_argument("--input-json", type=Path, required=True, help="Input JSON matching v1.0 input schema")
-    parser.add_argument("--max-new-tokens", type=int, default=320, help="Generation cap (default 320; avoid 256)")
-    parser.add_argument("--max-prompt-tokens", type=int, default=1500, help="Fail-closed prompt token cap")
+    parser.add_argument("--max-new-tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS, help="Generation cap (default 320; avoid 256)")
+    parser.add_argument("--max-prompt-tokens", type=int, default=DEFAULT_MAX_PROMPT_TOKENS, help="Fail-closed prompt token cap (shared constant)")
+    parser.add_argument("--reference-time", default=None, help="Historical replay ISO-8601 clock ONLY; defaults to current UTC live time")
     parser.add_argument("--load-in-4bit", action="store_true", help="Load base in 4-bit NF4 (CUDA/bitsandbytes)")
     parser.add_argument("--allow-cpu-fp32", action="store_true", help="Explicitly permit ~15 GiB float32 CPU load")
     parser.add_argument("--trust-remote-code", action="store_true", help="Opt-in remote code (disabled by default)")
@@ -175,6 +177,15 @@ def main() -> int:
     else:
         parsed, errs = None, [f"incomplete_generation:{result['stop_reason']}"]
 
+    if args.reference_time:
+        ref_dt = datetime.fromisoformat(args.reference_time.replace("Z", "+00:00"))
+        if ref_dt.tzinfo is None:
+            print("ERROR: --reference-time must include explicit UTC offset (Z or ±HH:MM).", file=sys.stderr)
+            return 2
+        ref_clock = ref_dt.astimezone(timezone.utc)
+    else:
+        ref_clock = datetime.now(timezone.utc)
+
     decisions = (
         schedule_events(
             parsed,
@@ -182,6 +193,7 @@ def main() -> int:
             payload.get("scheduling_policy"),
             lead_minutes=args.lead_minutes,
             input_obj=payload,
+            reference_time=ref_clock,
             policy_mode=args.policy_mode,
         )
         if parsed is not None and not errs
@@ -192,6 +204,9 @@ def main() -> int:
                 "reason": errs[0] if errs else "generation_failed",
                 "blocks_state_mutation": True,
                 "preserves_existing_alarm": True,
+                "closes_commitment": False,
+                "trigger_at": None,
+                "trigger_utc": None,
             }
         ]
     )

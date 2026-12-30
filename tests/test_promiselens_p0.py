@@ -13,7 +13,12 @@ sys.path.insert(0, str(ROOT / "evaluation"))
 sys.path.insert(0, str(ROOT / "inference"))
 
 from evaluate import compute_strict_audit_metrics, evaluate_predictions, one_sided_zero_error_upper, wilson_ci  # noqa: E402
-from scheduler import DEFAULT_LEAD_MINUTES, schedule_events  # noqa: E402
+from scheduler import (  # noqa: E402
+    DEFAULT_LEAD_MINUTES,
+    assert_decision_invariants,
+    revalidate_confirmation,
+    schedule_events,
+)
 from validator import parse_and_validate, parse_strict_json, validate_output  # noqa: E402
 
 
@@ -149,9 +154,19 @@ class TestFailClosedPolicyGoldenCases(unittest.TestCase):
 
     def test_default_lead_time_is_10_minutes(self) -> None:
         self.assertEqual(DEFAULT_LEAD_MINUTES, 10)
-        res = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=_base_input())
+        res = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=_base_input(), policy_mode="hardened")
         self.assertEqual(res[0]["action"], "SCHEDULE")
         self.assertEqual(res[0]["trigger_at"], "2026-12-31T14:50:00+05:30")
+
+    def test_default_policy_mode_is_pilot_with_clean_preview(self) -> None:
+        res = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=_base_input())
+        self.assertEqual(res[0]["action"], "HOLD_FOR_CONFIRMATION")
+        self.assertIsNone(res[0]["trigger_at"])
+        self.assertIsNone(res[0]["trigger_utc"])
+        self.assertFalse(res[0]["closes_commitment"])
+        self.assertTrue(res[0]["blocks_state_mutation"])
+        self.assertEqual(res[0]["preview"]["action"], "SCHEDULE")
+        self.assertEqual(res[0]["preview"]["trigger_at"], "2026-12-31T14:50:00+05:30")
 
     def test_challenge_00002_conditional_never_scheduled(self) -> None:
         legacy = self._run_case(self.chal_g, self.chal_p, "challenge_00002", mode="legacy_v1")
@@ -258,7 +273,7 @@ class TestFailClosedPolicyGoldenCases(unittest.TestCase):
         confirm = _base_event(operation="CONFIRM_COMPLETE", state="COMPLETED", target_commitment_id="c_1")
         r2 = schedule_events({"schema_version": "1.0", "events": [confirm]}, "u1", input_obj=inp, policy_mode="hardened")
         self.assertEqual(r2[0]["action"], "HOLD_FOR_REVIEW")
-        self.assertIn("unverified_self_completion_no_recipient_or_trusted_evidence", r2[0]["review_reasons"])
+        self.assertIn("unverified_completion_action_speaker_not_recipient", r2[0]["review_reasons"])
 
     def test_window_policy_includes_offset_and_subtracts_lead(self) -> None:
         ev = _base_event(
@@ -303,6 +318,159 @@ class TestFailClosedPolicyGoldenCases(unittest.TestCase):
         self.assertEqual(res[0]["proposed_action"], "SCHEDULE")
         self.assertTrue(res[0]["requires_confirmation"])
         self.assertTrue(res[0]["blocks_state_mutation"])
+        self.assertIsNone(res[0]["trigger_at"])
+        self.assertEqual(res[0]["preview"]["trigger_at"], "2026-12-31T14:50:00+05:30")
+
+    def test_contextual_speaker_cannot_authorize_complete_cancel_or_update(self) -> None:
+        existing = [{
+            "id": "c_1", "owner_id": "u1", "recipient_ids": ["u2"], "task": "Send report",
+            "commitment_type": "FIRM", "state": "PENDING", "revision": 3,
+            "due": {"kind": "EXACT", "datetime": "2026-12-31T15:00:00+05:30", "date": "2026-12-31", "window": None, "expression": "3 PM", "timezone": "Asia/Kolkata"},
+            "conditions": [],
+        }]
+        inp_owner_claim = _base_input(
+            participants=[{"id": "u1"}, {"id": "u2"}, {"id": "u3"}],
+            messages=[
+                {"id": "m1", "speaker_id": "u2", "timestamp": "2026-12-31T10:00:00+05:30", "text": "Please send report"},
+                {"id": "m2", "speaker_id": "u1", "timestamp": "2026-12-31T10:05:00+05:30", "text": "I just sent it"},
+            ],
+            existing_commitments=existing,
+        )
+        ev_complete = _base_event(operation="CONFIRM_COMPLETE", state="COMPLETED", target_commitment_id="c_1", evidence_message_ids=["m1", "m2"])
+        r1 = schedule_events({"schema_version": "1.0", "events": [ev_complete]}, "u1", input_obj=inp_owner_claim, policy_mode="hardened")
+        self.assertEqual(r1[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("unverified_completion_action_speaker_not_recipient", r1[0]["review_reasons"])
+
+        # Outsider u3 citing earlier u2 request cannot cancel
+        inp_outsider_cancel = copy.deepcopy(inp_owner_claim)
+        inp_outsider_cancel["messages"][1] = {"id": "m2", "speaker_id": "u3", "timestamp": "2026-12-31T10:05:00+05:30", "text": "Cancel it"}
+        ev_cancel = _base_event(operation="CANCEL", state="CANCELLED", target_commitment_id="c_1", evidence_message_ids=["m1", "m2"])
+        r2 = schedule_events({"schema_version": "1.0", "events": [ev_cancel]}, "u1", input_obj=inp_outsider_cancel, policy_mode="hardened")
+        self.assertEqual(r2[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("unauthorized_cancel_speaker", r2[0]["review_reasons"])
+
+        # Third-party outsider u3 UPDATE blocked; unilateral recipient UPDATE without owner proposal blocked;
+        # mutual owner-proposal + recipient-acceptance passes authority check.
+        ev_upd = _base_event(operation="UPDATE", target_commitment_id="c_1", evidence_message_ids=["m1", "m2"])
+        r3 = schedule_events({"schema_version": "1.0", "events": [ev_upd]}, "u1", input_obj=inp_outsider_cancel, policy_mode="hardened")
+        self.assertEqual(r3[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("unauthorized_update_speaker", r3[0]["review_reasons"])
+
+        inp_unilateral_u2 = copy.deepcopy(inp_owner_claim)
+        inp_unilateral_u2["messages"] = [{"id": "m2", "speaker_id": "u2", "timestamp": "2026-12-31T10:05:00+05:30", "text": "Change it to 3 PM"}]
+        ev_unilat = _base_event(operation="UPDATE", target_commitment_id="c_1", evidence_message_ids=["m2"])
+        r3b = schedule_events({"schema_version": "1.0", "events": [ev_unilat]}, "u1", input_obj=inp_unilateral_u2, policy_mode="hardened")
+        self.assertEqual(r3b[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("unauthorized_update_speaker", r3b[0]["review_reasons"])
+
+        inp_mutual = copy.deepcopy(inp_owner_claim)
+        inp_mutual["messages"] = [
+            {"id": "m1", "speaker_id": "u1", "timestamp": "2026-12-31T10:00:00+05:30", "text": "Can we move it to 3 PM?"},
+            {"id": "m2", "speaker_id": "u2", "timestamp": "2026-12-31T10:05:00+05:30", "text": "Yes, 3 PM works"},
+        ]
+        r3c = schedule_events({"schema_version": "1.0", "events": [ev_upd]}, "u1", input_obj=inp_mutual, policy_mode="hardened")
+        self.assertEqual(r3c[0]["action"], "UPDATE")
+
+        # Missing input_obj cannot authorize CANCEL
+        r4 = schedule_events({"schema_version": "1.0", "events": [ev_cancel]}, "u1", input_obj=None, policy_mode="hardened")
+        self.assertEqual(r4[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("missing_input_context", r4[0]["review_reasons"])
+
+        # Untyped trusted_evidence rejected; typed recipient_ack passes authority (still requires human approval!)
+        inp_bad_te = copy.deepcopy(inp_owner_claim)
+        inp_bad_te["trusted_evidence"] = [{"type": "random_note", "commitment_id": "c_1", "detail": "something"}]
+        r5 = schedule_events({"schema_version": "1.0", "events": [ev_complete]}, "u1", input_obj=inp_bad_te, policy_mode="hardened")
+        self.assertEqual(r5[0]["action"], "HOLD_FOR_REVIEW")
+
+        inp_good_te = copy.deepcopy(inp_owner_claim)
+        inp_good_te["trusted_evidence"] = [{"type": "recipient_ack", "commitment_id": "c_1", "detail": "Read & confirmed by u2"}]
+        r6 = schedule_events({"schema_version": "1.0", "events": [ev_complete]}, "u1", input_obj=inp_good_te, policy_mode="hardened")
+        self.assertEqual(r6[0]["action"], "HOLD_FOR_CONFIRMATION")
+        self.assertEqual(r6[0]["preview"]["action"], "COMPLETE")
+        self.assertFalse(r6[0]["closes_commitment"])
+
+    def test_unaccepted_request_cannot_schedule(self) -> None:
+        inp = _base_input(messages=[{"id": "m1", "speaker_id": "u2", "timestamp": "2026-12-31T10:00:00+05:30", "text": "Can you send the performance report by 3 PM?"}])
+        res = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=inp, policy_mode="hardened")
+        self.assertEqual(res[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("possible_unaccepted_request", res[0]["review_reasons"])
+
+    def test_conditional_update_and_unblock_never_expose_trigger(self) -> None:
+        existing = [{
+            "id": "c_1", "owner_id": "u1", "recipient_ids": ["u2"], "task": "Send report",
+            "commitment_type": "FIRM", "state": "PENDING",
+            "due": {"kind": "EXACT", "datetime": "2026-12-31T15:00:00+05:30", "date": "2026-12-31", "window": None, "expression": "3 PM", "timezone": "Asia/Kolkata"},
+            "conditions": [],
+        }]
+        inp = _base_input(existing_commitments=existing)
+        cond_upd = _base_event(
+            operation="UPDATE", target_commitment_id="c_1",
+            commitment_type="CONDITIONAL", state="CONDITIONAL",
+            conditions=["legal approves"],
+            due={"kind": "EXACT", "datetime": "2026-12-31T17:00:00+05:30", "date": "2026-12-31", "window": None, "expression": "5 PM", "timezone": "Asia/Kolkata"},
+        )
+        ru = schedule_events({"schema_version": "1.0", "events": [cond_upd]}, "u1", input_obj=inp, policy_mode="hardened")
+        self.assertEqual(ru[0]["action"], "WAIT_DEPENDENCY")
+        self.assertIsNone(ru[0]["trigger_at"])
+        self.assertTrue(ru[0]["preserves_existing_alarm"])
+
+        cond_unb = copy.deepcopy(cond_upd)
+        cond_unb["operation"] = "MARK_UNBLOCKED"
+        rb = schedule_events({"schema_version": "1.0", "events": [cond_unb]}, "u1", input_obj=inp, policy_mode="hardened")
+        self.assertEqual(rb[0]["action"], "WAIT_DEPENDENCY")
+        self.assertIsNone(rb[0]["trigger_at"])
+        self.assertTrue(rb[0]["preserves_existing_alarm"])
+
+    def test_duplicate_create_held_while_distinct_tasks_preserved(self) -> None:
+        ev1 = _base_event(task="Send the invoice")
+        ev2 = _base_event(task="Send the invoice")
+        r_dup = schedule_events({"schema_version": "1.0", "events": [ev1, ev2]}, "u1", input_obj=_base_input(), policy_mode="hardened")
+        self.assertEqual(r_dup[0]["action"], "SCHEDULE")
+        self.assertEqual(r_dup[1]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("duplicate_create_in_response", r_dup[1]["review_reasons"])
+
+        ev_distinct = _base_event(task="Send the slides")
+        r_ok = schedule_events({"schema_version": "1.0", "events": [ev1, ev_distinct]}, "u1", input_obj=_base_input(), policy_mode="hardened")
+        self.assertEqual([x["action"] for x in r_ok], ["SCHEDULE", "SCHEDULE"])
+
+    def test_dst_spring_forward_trigger_uses_named_zone(self) -> None:
+        inp = _base_input(
+            timezone="America/New_York",
+            messages=[{"id": "m1", "speaker_id": "u1", "timestamp": "2026-03-08T01:00:00-05:00", "text": "At 3:05 AM EDT"}],
+        )
+        ev = _base_event(due={"kind": "EXACT", "datetime": "2026-03-08T03:05:00-04:00", "date": "2026-03-08", "window": None, "expression": "3:05 AM", "timezone": "America/New_York"})
+        res = schedule_events({"schema_version": "1.0", "events": [ev]}, "u1", input_obj=inp, policy_mode="hardened")
+        self.assertEqual(res[0]["action"], "SCHEDULE")
+        self.assertEqual(res[0]["trigger_utc"], "2026-03-08T06:55:00+00:00")
+        self.assertEqual(res[0]["trigger_at"], "2026-03-08T01:55:00-05:00")
+
+    def test_bidirectional_today_mapped_to_tomorrow_held(self) -> None:
+        inp = _base_input(messages=[{"id": "m1", "speaker_id": "u1", "timestamp": "2026-12-31T10:00:00+05:30", "text": "I will send the report today at 3 PM"}])
+        ev = _base_event(due={"kind": "EXACT", "datetime": "2027-01-01T15:00:00+05:30", "date": "2027-01-01", "window": None, "expression": "today at 3 PM", "timezone": "Asia/Kolkata"})
+        res = schedule_events({"schema_version": "1.0", "events": [ev]}, "u1", input_obj=inp, policy_mode="hardened")
+        self.assertEqual(res[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("temporal_word_date_conflict", res[0]["review_reasons"])
+
+    def test_offsetless_timestamp_and_year_0001_never_crash(self) -> None:
+        bad_ts = _base_input(messages=[
+            {"id": "m1", "speaker_id": "u1", "timestamp": "2026-12-31T10:00:00+05:30", "text": "Hi"},
+            {"id": "m2", "speaker_id": "u2", "timestamp": "2026-12-31T10:05:00", "text": "No offset"},
+        ])
+        r1 = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=bad_ts, policy_mode="hardened")
+        self.assertEqual(r1[0]["action"], "HOLD_FOR_REVIEW")
+        self.assertIn("invalid_input:", r1[0]["reason"])
+
+        y1_inp = _base_input(messages=[{"id": "m1", "speaker_id": "u1", "timestamp": "0001-01-01T00:00:00+05:30", "text": "Edge"}])
+        r2 = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=y1_inp, policy_mode="hardened")
+        self.assertEqual(r2[0]["action"], "HOLD_FOR_REVIEW")
+
+    def test_revalidate_confirmation_catches_stale_revision_and_expiry(self) -> None:
+        res = schedule_events({"schema_version": "1.0", "events": [_base_event()]}, "u1", input_obj=_base_input(), policy_mode="pilot")
+        ok, _ = revalidate_confirmation(res[0], current_target_revision=None, reference_time=datetime.fromisoformat("2026-12-31T12:00:00+05:30"))
+        self.assertTrue(ok)
+        ok_exp, why = revalidate_confirmation(res[0], current_target_revision=None, reference_time=datetime.fromisoformat("2026-12-31T16:00:00+05:30"))
+        self.assertFalse(ok_exp)
+        self.assertEqual(why, "deadline_expired_before_confirmation")
 
 
 class TestFullReplaySafetyAndEvaluator(unittest.TestCase):
@@ -315,16 +483,41 @@ class TestFullReplaySafetyAndEvaluator(unittest.TestCase):
                 obj, errs = parse_and_validate(pmap[rid]["raw_prediction"], inp)
                 self.assertEqual(errs, [], f"{rid}: {errs}")
                 for payload in (obj, g["expected_output"]):
-                    decisions = schedule_events(payload, inp["current_user_id"], inp.get("scheduling_policy"), input_obj=inp, policy_mode="hardened")
-                    for ev, dec in zip(payload["events"], decisions, strict=True):
-                        if dec["action"] == "SCHEDULE":
-                            self.assertEqual(ev["commitment_type"], "FIRM", f"{rid}: non-FIRM scheduled")
-                            self.assertEqual(ev["state"], "PENDING", f"{rid}: non-PENDING scheduled")
-                            self.assertEqual(ev["conditions"], [], f"{rid}: conditional scheduled")
-                            self.assertFalse(ev["review_required"], f"{rid}: review=True scheduled")
-                            self.assertIsNotNone(dec["trigger_at"], f"{rid}: null trigger scheduled")
-                        if dec["review_required"]:
-                            self.assertNotIn(dec["action"], {"SCHEDULE", "UPDATE", "CANCEL", "COMPLETE", "BLOCK", "UNBLOCK", "DELEGATE", "MARK_CLAIMED"})
+                    for mode in ("hardened", "pilot"):
+                        decisions = schedule_events(payload, inp["current_user_id"], inp.get("scheduling_policy"), input_obj=inp, policy_mode=mode)
+                        for ev, dec in zip(payload["events"], decisions, strict=True):
+                            assert_decision_invariants(dec)
+                            if dec["action"] == "SCHEDULE":
+                                self.assertEqual(mode, "hardened")
+                                self.assertEqual(ev["commitment_type"], "FIRM", f"{rid}: non-FIRM scheduled")
+                                self.assertEqual(ev["state"], "PENDING", f"{rid}: non-PENDING scheduled")
+                                self.assertEqual(ev["conditions"], [], f"{rid}: conditional scheduled")
+                                self.assertFalse(ev["review_required"], f"{rid}: review=True scheduled")
+                                self.assertIsNotNone(dec["trigger_at"], f"{rid}: null trigger scheduled")
+                            if dec["action"] == "UPDATE":
+                                self.assertEqual(ev["commitment_type"], "FIRM")
+                                self.assertEqual(ev["conditions"], [])
+                                self.assertIsNotNone(dec["trigger_at"])
+                            if dec["review_required"]:
+                                self.assertNotIn(dec["action"], {"SCHEDULE", "UPDATE", "CANCEL", "COMPLETE", "BLOCK", "UNBLOCK", "DELEGATE", "MARK_CLAIMED"})
+
+    def test_stop_reason_length_fails_strict_audit_and_verb_conflict_caught(self) -> None:
+        rec = [{
+            "id": "x1",
+            "input": _base_input(),
+            "gold": {"schema_version": "1.0", "events": [_base_event()]},
+            "metadata": {"language": "en", "category": "creation_explicit_implicit"},
+            "raw_prediction": json.dumps({"schema_version": "1.0", "events": [_base_event()]}),
+            "stop_reason": "length",
+        }]
+        sa = compute_strict_audit_metrics(rec, enforce_stop_reason=True)
+        self.assertEqual(sa["incomplete_stop_reason_failed"], 1)
+        self.assertEqual(sa["event_exact_matches"], 0)
+
+        _, test_recs = evaluate_predictions(ROOT / "benchmark/test.jsonl", ROOT / "results/final_test/s2_test.jsonl")
+        sa_test = compute_strict_audit_metrics(test_recs)
+        self.assertEqual(sa_test["stop_reason_counts"], {"unknown": 720})
+        self.assertTrue(any(s.startswith("test_00352:") for s in sa_test["task_lead_verb_conflict_samples"]))
 
     def test_v1_metrics_reproduce_exactly_and_v2_stats_valid(self) -> None:
         for sp, name, exp_macro in [("test", "test", 0.9977), ("challenge", "challenge", 1.0), ("ood", "realworld_ood_probe", 0.9773)]:

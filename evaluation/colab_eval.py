@@ -19,6 +19,9 @@ import time
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from validator import DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_PROMPT_TOKENS  # noqa: E402
+
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
     with path.open("r", encoding="utf-8") as f:
@@ -67,8 +70,8 @@ def main() -> int:
     parser.add_argument("--output-jsonl", type=Path, required=True)
     parser.add_argument("--manifest-out", type=Path, default=None)
     parser.add_argument("--batch-size", type=int, default=8)
-    parser.add_argument("--max-prompt-tokens", type=int, default=2048, help="Fail-closed cap (no silent truncation)")
-    parser.add_argument("--max-new-tokens", type=int, default=320, help="Generation cap (default 320; avoid 256)")
+    parser.add_argument("--max-prompt-tokens", type=int, default=DEFAULT_MAX_PROMPT_TOKENS, help="Fail-closed cap aligned with predict.py (no silent truncation)")
+    parser.add_argument("--max-new-tokens", type=int, default=DEFAULT_MAX_NEW_TOKENS, help="Generation cap (default 320; avoid 256)")
     parser.add_argument("--load-in-4bit", action="store_true")
     parser.add_argument("--embed-system-in-user", action="store_true")
     parser.add_argument("--trust-remote-code", action="store_true", help="Opt-in remote code (disabled by default)")

@@ -13,16 +13,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run P0 parser, policy, golden-case, and evaluator regression suite
+      - name: Run P0 parser, policy, invariant, generator, and evaluator regression suite
         run: python -m unittest discover -s tests -v
-      - name: Run hardened policy replay safety gate (0 conditional/stale/mixed mutations)
-        run: python evaluation/audit_replay.py --policy hardened --assert-safe
-      - name: Verify release manifest hashes (if adapter weights are present)
+      - name: Run hardened & pilot policy replay safety gate (with invariant assertions)
+        run: python evaluation/audit_replay.py --policy both --assert-safe
+      - name: Always verify source manifest hashes (even without binary adapter weights)
+        run: python evaluation/verify_release.py --verify-source RELEASE_MANIFEST.json
+      - name: Verify full binary manifest when adapter weights are present
         run: |
           if [ -f release/adapter_s2/adapter_model.safetensors ]; then
             python evaluation/verify_release.py --verify RELEASE_MANIFEST.json
           else
-            echo "Adapter weights excluded from code repo; skipping binary hash verification."
+            echo "Adapter weights excluded from code repo; source manifest already verified."
           fi
       - name: Validate JSONL dataset schema compliance
         run: python evaluation/validator.py benchmark/dev.jsonl benchmark/test.jsonl benchmark/challenge.jsonl benchmark/realworld_ood_probe.jsonl

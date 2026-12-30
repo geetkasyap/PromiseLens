@@ -20,6 +20,15 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 289,
       "native_script_rate": 0.0903,
+      "native_script_by_language": {
+        "hi-en": 95,
+        "te-en": 76,
+        "ta-en": 7,
+        "kn-en": 38,
+        "ml-en": 33,
+        "ar-en": 40
+      },
+      "languages_with_zero_native_script": [],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -205,6 +214,15 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 172,
       "native_script_rate": 0.086,
+      "native_script_by_language": {
+        "hi-en": 29,
+        "te-en": 30,
+        "ta-en": 1,
+        "kn-en": 30,
+        "ml-en": 29,
+        "ar-en": 53
+      },
+      "languages_with_zero_native_script": [],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -395,6 +413,18 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 13,
       "native_script_rate": 0.0867,
+      "native_script_by_language": {
+        "hi-en": 4,
+        "te-en": 5,
+        "ta-en": 0,
+        "kn-en": 1,
+        "ml-en": 0,
+        "ar-en": 3
+      },
+      "languages_with_zero_native_script": [
+        "ta-en",
+        "ml-en"
+      ],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -458,6 +488,17 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 35,
       "native_script_rate": 0.0972,
+      "native_script_by_language": {
+        "hi-en": 13,
+        "te-en": 7,
+        "ta-en": 0,
+        "kn-en": 4,
+        "ml-en": 4,
+        "ar-en": 7
+      },
+      "languages_with_zero_native_script": [
+        "ta-en"
+      ],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -534,6 +575,17 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 54,
       "native_script_rate": 0.075,
+      "native_script_by_language": {
+        "hi-en": 28,
+        "te-en": 9,
+        "ta-en": 0,
+        "kn-en": 7,
+        "ml-en": 3,
+        "ar-en": 7
+      },
+      "languages_with_zero_native_script": [
+        "ta-en"
+      ],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -634,6 +686,18 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 11,
       "native_script_rate": 0.0688,
+      "native_script_by_language": {
+        "hi-en": 5,
+        "te-en": 0,
+        "ta-en": 0,
+        "kn-en": 3,
+        "ml-en": 1,
+        "ar-en": 2
+      },
+      "languages_with_zero_native_script": [
+        "te-en",
+        "ta-en"
+      ],
       "distinct_dates": 8,
       "date_range": [
         "2026-12-19",
@@ -710,6 +774,20 @@
       "same_owner_multi_event_rows": 0,
       "native_script_rows": 0,
       "native_script_rate": 0.0,
+      "native_script_by_language": {
+        "hi-en": 0,
+        "te-en": 0,
+        "ta-en": 0,
+        "kn-en": 0,
+        "ml-en": 0,
+        "ar-en": 0
+      },
+      "languages_with_zero_native_script": [
+        "hi-en",
+        "te-en",
+        "ta-en",
+        "ar-en"
+      ],
       "distinct_dates": 1,
       "date_range": [
         "2026-12-20",

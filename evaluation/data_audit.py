@@ -27,6 +27,14 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+SCRIPT_RANGES: dict[str, re.Pattern[str]] = {
+    "hi-en": re.compile(r"[\u0900-\u097F]"),
+    "te-en": re.compile(r"[\u0C00-\u0C7F]"),
+    "ta-en": re.compile(r"[\u0B80-\u0BFF]"),
+    "kn-en": re.compile(r"[\u0C80-\u0CFF]"),
+    "ml-en": re.compile(r"[\u0D00-\u0D7F]"),
+    "ar-en": re.compile(r"[\u0600-\u06FF]"),
+}
 INDIC_AR_RE = re.compile(r"[\u0600-\u06FF\u0900-\u0D7F]")
 TOMORROW_NATIVE = ("ನಾಳೆ", "നാളെ", "రేపు", "நாளை", "بكرة", "بكره")
 TOMORROW_ASCII = ("tomorrow", "repu", "nale", "naale", "nalaikku", "naalaikku", "mañana", "manana", "bokra")
@@ -134,6 +142,16 @@ def audit_splits(split_paths: dict[str, Path], train_keys: tuple[str, ...] = ("t
         msgs = Counter(len(r["input"]["messages"]) for r in rows)
         edited = sum(1 for r in rows if any(m.get("edited") for m in r["input"]["messages"]))
         native = sum(1 for r in rows if any(INDIC_AR_RE.search(m.get("text", "")) for m in r["input"]["messages"]))
+        native_by_lang = {
+            lc: sum(
+                1
+                for r in rows
+                if r["metadata"].get("language") == lc
+                and any(pat.search(m.get("text", "")) for m in r["input"]["messages"])
+            )
+            for lc, pat in SCRIPT_RANGES.items()
+        }
+        missing_native_langs = [lc for lc, cnt in native_by_lang.items() if cnt == 0 and any(r["metadata"].get("language") == lc for r in rows)]
         same_owner_multi = sum(
             1
             for r in rows
@@ -192,6 +210,8 @@ def audit_splits(split_paths: dict[str, Path], train_keys: tuple[str, ...] = ("t
             "same_owner_multi_event_rows": same_owner_multi,
             "native_script_rows": native,
             "native_script_rate": round(native / len(rows), 4) if rows else 0.0,
+            "native_script_by_language": native_by_lang,
+            "languages_with_zero_native_script": missing_native_langs,
             "distinct_dates": len(dates),
             "date_range": [dates[0], dates[-1]] if dates else [],
             "due_windows": dict(windows.most_common()),

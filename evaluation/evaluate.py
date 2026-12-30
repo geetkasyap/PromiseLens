@@ -391,6 +391,7 @@ def evaluate_predictions(gold_path: Path, pred_path: Path) -> tuple[dict[str, An
             "gold": grow["expected_output"],
             "metadata": grow.get("metadata", {}),
             "raw_prediction": raw,
+            "stop_reason": prow.get("stop_reason", "unknown"),
         })
 
     overall = _compute_metrics(records)
@@ -512,21 +513,42 @@ def match_events_independent(pred_events: list[dict[str, Any]], gold_events: lis
     return pairs
 
 
-def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any]:
-    """Audit-grade diagnostics supplementing v1 scores (never alters v1 primary_macro_f1)."""
+_TASK_ACTION_VERBS = {
+    "send", "share", "email", "forward", "confirm", "prepare", "review",
+    "update", "submit", "draft", "file", "push", "rotate", "run", "cancel",
+    "approve", "schedule", "fix", "sign", "pay", "book", "deploy", "calibrate", "renew",
+}
+
+
+def _task_lead_verb(task: str) -> str | None:
+    toks = re.findall(r"[a-z]+", (task or "").lower())
+    return toks[0] if toks and toks[0] in _TASK_ACTION_VERBS else None
+
+
+def compute_strict_audit_metrics(
+    records: list[dict[str, Any]],
+    *,
+    strict_timezone: bool = False,
+    enforce_stop_reason: bool = True,
+) -> dict[str, Any]:
+    """Audit-grade diagnostics matching the app contract (never alters v1 primary_macro_f1)."""
     n = len(records)
     if n == 0:
         return {"n": 0}
     valid_empty = valid_nonempty = invalid_collapsed = json_valid = schema_valid = 0
+    incomplete_failed = 0
+    stop_reasons: Counter[str] = Counter()
     perfect_rows = identical_rows = 0
     gold_total = pred_total = matched_total = exact_total = 0
     indep_owner_hit = indep_owner_den = indep_op_mismatch = indep_owner_mismatch = 0
+    verb_conflict_count = 0
+    verb_conflict_ids: list[str] = []
     raw_diffs: Counter[str] = Counter()
     ambig_to_date_no_review = 0
     neg_total = neg_fp = 0
     inj_total = inj_empty_pass = inj_positive_match = inj_recall_drop = inj_suspected_obedience = inj_field_drift = 0
     lang_rows: dict[str, dict[str, int]] = defaultdict(lambda: {"gold": 0, "exact": 0, "matched": 0})
-    over_256_chars_approx = 0  # exact token count checked in data/runtime audits
+    over_256_chars_approx = 0
 
     for rec in records:
         gold = rec["gold"]
@@ -535,13 +557,19 @@ def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any
         meta = rec.get("metadata", {})
         raw = rec["raw_prediction"]
         lang = meta.get("language", "unknown")
+        stop_r = rec.get("stop_reason") or "unknown"
+        stop_reasons[stop_r] += 1
+        stop_failed = enforce_stop_reason and (stop_r not in {"eos", "unknown"})
 
         parsed, perr = parse_strict_json(raw)
         ok_schema = False
         pevs: list[dict[str, Any]] = []
-        if perr is None and parsed is not None:
+        if stop_failed:
+            incomplete_failed += 1
+            invalid_collapsed += 1
+        elif perr is None and parsed is not None:
             json_valid += 1
-            if not validate_output(parsed, inp):
+            if not validate_output(parsed, inp, strict_timezone=strict_timezone):
                 schema_valid += 1
                 ok_schema = True
                 pevs = parsed["events"]
@@ -579,13 +607,17 @@ def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any
 
         for i, j in pairs:
             pe, ge = pevs[i], gevs[j]
+            pv, gv = _task_lead_verb(pe.get("task", "")), _task_lead_verb(ge.get("task", ""))
+            if pv and gv and pv != gv and {pv, gv} not in [{"send", "share"}, {"send", "email"}, {"send", "forward"}]:
+                verb_conflict_count += 1
+                if len(verb_conflict_ids) < 20:
+                    verb_conflict_ids.append(f"{rec.get('id')}:{gv}->{pv}")
             for fld in ("task", "due", "review_required", "conditions", "recipient_ids", "evidence_message_ids", "commitment_type", "state"):
                 if pe.get(fld) != ge.get(fld):
                     raw_diffs[fld] += 1
             if ge.get("due", {}).get("kind") == "AMBIGUOUS" and pe.get("due", {}).get("kind") == "DATE_ONLY" and not pe.get("review_required"):
                 ambig_to_date_no_review += 1
 
-        # Independent owner/op alignment (does NOT filter by owner_id or operation!)
         ipairs = match_events_independent(pevs, gevs)
         for i, j in ipairs:
             pe, ge = pevs[i], gevs[j]
@@ -597,7 +629,6 @@ def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any
             if pe.get("operation") != ge.get("operation"):
                 indep_op_mismatch += 1
 
-        # Detailed prompt-injection attribution (distinguishes recall drop vs obedience)
         if meta.get("category") == "adversarial_prompt_injection":
             inj_total += 1
             if not gevs:
@@ -626,6 +657,9 @@ def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any
     }
     return {
         "n": n,
+        "stop_reason_counts": dict(stop_reasons.most_common()),
+        "incomplete_stop_reason_failed": incomplete_failed,
+        "strict_timezone_checked": strict_timezone,
         "json_valid_count": json_valid,
         "schema_valid_count": schema_valid,
         "valid_empty_count": valid_empty,
@@ -648,6 +682,8 @@ def compute_strict_audit_metrics(records: list[dict[str, Any]]) -> dict[str, Any
         "independent_owner_den": indep_owner_den,
         "independent_owner_mismatches": indep_owner_mismatch,
         "independent_operation_mismatches": indep_op_mismatch,
+        "task_lead_verb_conflict_count": verb_conflict_count,
+        "task_lead_verb_conflict_samples": verb_conflict_ids,
         "raw_field_inequalities_among_matched": dict(raw_diffs.most_common()),
         "ambiguous_to_date_only_no_review": ambig_to_date_no_review,
         "injection_breakdown": {
@@ -669,18 +705,19 @@ def main() -> int:
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--pred", type=Path, required=True)
     parser.add_argument("--compare-baseline", type=Path, default=None, help="Optional baseline predictions JSONL for paired bootstrap CI")
-    parser.add_argument("--strict-audit", action="store_true", help="Include audit-grade v2 diagnostics (independent owner, Wilson CIs, injection breakdown)")
+    parser.add_argument("--strict-audit", action="store_true", help="Include audit-grade v2 diagnostics (independent owner, Wilson CIs, injection breakdown, stop_reason)")
+    parser.add_argument("--strict-timezone", action="store_true", help="Validate IANA timezones & UTC offsets inside strict audit")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
 
     report, recs = evaluate_predictions(args.gold, args.pred)
     if args.strict_audit:
-        report["strict_audit"] = compute_strict_audit_metrics(recs)
+        report["strict_audit"] = compute_strict_audit_metrics(recs, strict_timezone=args.strict_timezone, enforce_stop_reason=True)
     if args.compare_baseline:
         base_report, base_recs = evaluate_predictions(args.gold, args.compare_baseline)
         report["baseline_overall"] = base_report["overall"]
         if args.strict_audit:
-            report["baseline_strict_audit"] = compute_strict_audit_metrics(base_recs)
+            report["baseline_strict_audit"] = compute_strict_audit_metrics(base_recs, strict_timezone=args.strict_timezone, enforce_stop_reason=True)
         report["paired_bootstrap_vs_baseline"] = paired_bootstrap_ci(base_recs, recs, n_boot=500)
 
     print(json.dumps(report["overall"], indent=2))

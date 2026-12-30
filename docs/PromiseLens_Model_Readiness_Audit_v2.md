@@ -4,7 +4,7 @@
 **Audit Date:** 31 December 2026  
 **Project Reference:** `PromiseLens_Product_and_Research_Blueprint.docx` (v1.0) · `PromiseLens_Windows_Engineering_Design.docx`  
 **Adapter Inspected:** `release/adapter_s2/adapter_model.safetensors` (`339,772,792` B · SHA-256 `a1b9be1623dc88ae810777553333649ceb26ec523768b1eda94cd07e6a82da98`)  
-**Policy Engine Version:** `2.0.0-failclosed` (`inference/scheduler.py`)  
+**Policy Engine Version:** `2.1.0-failclosed` (`inference/scheduler.py`)  
 **Scope:** Full forensic verification of Audit v1, P0 code/schema/policy/doc remediation, executable regression & replay verification, dual-host component timing, and P1–P3 exit gates. **No live model generation, GGUF conversion, external publishing, private messages, or OS notification delivery were executed in this audit.**
 
 ---
@@ -13,7 +13,7 @@
 
 **Verdict:** **Proceed with a local Windows assisted pilot that requires explicit user confirmation. Keep automatic alarm arming and automatic lifecycle mutations disabled.**
 
-Every **P0 deterministic software defect** identified in Audit v1 has now been **remediated, tested, and verified in CI-ready code** (`24/24` tests passing, `0` unsafe actions across `892` stored predictions and gold labels). However, **model readiness** for unsupervised automation has **not** changed — because the remaining gates require new evidence (fluent-speaker independent holdout, pinned PyTorch/PEFT base-model load parity, GGUF/`llama.cpp` conversion, and real AC/battery hardware benchmarks), not synthetic-metric polish.
+Every **P0 deterministic software defect** identified in Audit v1 **and** in the v2 follow-up review (`docs/PromiseLens_v2_followup.md`) has now been **remediated, tested, and verified in CI-ready code** (`34/34` tests passing, `0` unsafe actions and `0` invariant violations across `892` stored predictions and gold labels). However, **model readiness** for unsupervised automation has **not** changed — because the remaining gates require new evidence (fluent-speaker independent holdout, pinned PyTorch/PEFT base-model load parity, GGUF/`llama.cpp` conversion, and real AC/battery hardware benchmarks), not synthetic-metric polish.
 
 | Decision | Audit v1 Evidence | Reworked v2 Status & Action |
 | :--- | :--- | :--- |
@@ -29,7 +29,7 @@ Every **P0 deterministic software defect** identified in Audit v1 has now been *
 ### What Actually Reaches the User on `test.jsonl` (Legacy v1 vs. Hardened v2 vs. Pilot)
 - **Legacy v1:** `115` `SCHEDULE` → `97` `FIRM` + **`18` `CONDITIONAL`** (unsafe!) → `93` same deadline → `92` future trigger (`test_00559` stale!).
 - **Hardened v2 (`2.0.0-failclosed`, `lead=10m`):** `92` `SCHEDULE` (`92` `FIRM`, **`0` `CONDITIONAL`**, **`0` stale**) → `90` agree on exact deadline, **`90/90` future trigger** *(the remaining 2 — `test_00488a` and `test_00555` — are actually rows where the gold label had the Kannada `ನಾಳೆ` same-day defect and the model correctly predicted tomorrow! The 6 legitimate holds were `test_00355`, `test_00641`, `test_00343`, `test_00463`, `test_00559`, plus `test_00333` missed by model)*.
-- **Pilot Mode (Default App Gate):** **`0` automatic alarms or mutations**; all `192` actionable `test` proposals (`38` `challenge`, `3` `ood`) surface as `HOLD_FOR_CONFIRMATION` with full evidence, reasons, and preserved existing alarms.
+- **Pilot Mode (Default App Gate & Reusable Scheduler Default):** **`0` automatic alarms or mutations**; all **`182`** actionable `test` proposals (`92` `SCHEDULE` + `24` `DELEGATE` + `21` `MARK_CLAIMED` + `20` `COMPLETE` + `18` `CANCEL` + `7` `UPDATE`), **`34`** `challenge`, and **`3`** `ood` proposals surface as `HOLD_FOR_CONFIRMATION` with `trigger_at=None`, `trigger_utc=None`, `closes_commitment=False`, `blocks_state_mutation=True`, and proposed values isolated strictly inside `preview` *(correction: Audit v2.0 text misstated the v2.0 pilot total as `192`; actual v2.0 was `193` before the `11` date-only `MARK_UNBLOCKED` events moved safely to `HOLD_UNSCHEDULED` in v2.1, leaving `182`)*. In **`hardened` mode**, closures (`COMPLETE`), transfers (`DELEGATE`), and cancellations (`CANCEL`) **still require human approval** (`HOLD_FOR_CONFIRMATION`: `62` `test`, `12` `challenge`, `1` `ood`).
 
 ---
 
@@ -198,7 +198,8 @@ Exact tokenizer measurements (from Audit v1, `tokenizers 0.22.2`, shipped Jinja 
 | **Audit Host A** *(v1)* | Win 11 Pro · `i5-1235U` (10C/12T) · Iris Xe · Py `3.13.13` | `15.69` / `~3.5 GiB` | Render + tokenize (`720` inputs) | `1.56 ms` | `2.57 ms` | `2.98 ms` |
 | **Audit Host A** *(v1)* | Same | Same | Legacy v1 parse + validate + decide | `0.021 ms` | `0.045 ms` | `0.073 ms` |
 | **Dev Host B** *(v2)* | Win 11 Home · `Ryzen 7 4800H` · `RTX 3050 4 GiB` (`3,962 MiB` free, drv `617.42`) · Py `3.14.3` | `15.42` / `5.36 GiB` | Legacy v1 replay (`audit_replay.py`) | `0.022 ms` | `0.029 ms` | `0.041 ms` |
-| **Dev Host B** *(v2)* | Same | Same | **Hardened v2** (strict dup-key/nonfinite + tz/DST + ambiguity + authority) | **`0.100 ms`** | **`0.152 ms`** | **`0.213 ms`** |
+| **Audit Host A** *(v1 / v2 follow-up)* | Win 11 Pro · `i5-1235U` (10C/12T) · Iris Xe · Py `3.13.13` | `15.69` / `6.03 GiB` *(v2)* | Hardened v2.0 parse + validate + decide (`v2_followup`) | `0.157 ms` | `0.378 ms` | `0.644 ms` |
+| **Dev Host B** *(v2.1)* | Same | Same | **Hardened v2.1** (action-bearing authority + unified eligibility + invariants + tz/DST + overflow) | **`0.164 ms`** | **`0.277 ms`** | **`0.616 ms`** |
 
 *Deterministic safety checking adds only ~`0.11–0.12 ms` at p95 — **<0.002%** of a 10-second CPU budget.*
 
@@ -266,24 +267,44 @@ Nominal raw weight arithmetic (`params × bits ÷ 8`, **excludes** quantization 
 - **Stage 1 (`Adaption AutoScientist H100`, `571dd732-8f54-43c1-b01f-6d6a967e7c5a`):** `3,200` rows (`Original prompt → Original completion`), `r=64`, `alpha=128`, `4` epochs, `lr=1e-5`, `eval_loss: 0.03639 → 0.01096`. Archive: `adaption_qwen3_5_4b_promiselens_commitment_t_571dd732.tgz` (`317,157,620` B, Zstd tar).
 - **Stage 2 (`Colab Free T4`, live session `Untitled0.ipynb`):** Audit v1 correctly observed that the **old local `training/stage2_qlora_polish.py`** lacked the 5-bucket padding and `logits_to_keep` optimizations described in README. Conversation run logs (`transcript.jsonl` steps `409–410`) confirm the **live Colab notebook genuinely ran** those patches (`micro_batch=1`, `grad_accum=16`, `dtype=float16`, grad checkpointing OFF, `5` buckets `[768..1280]`, `logits_to_keep`, `loss: 0.02491 → 0.00045`, `7533.9s`, peak `11,926 MB` VRAM), **but the `.ipynb` was not exported into the repo**. `training/stage2_qlora_polish.py` has now been updated as an explicitly labeled **faithful reconstructed port** with automatic `run_manifest.json` saving so future runs leave zero provenance gaps.
 
+## 12 / Follow-Up Adversarial Review Closures (`PromiseLens_v2_followup.md`)
+
+All four policy/clock/boundary blockers and all engineering/generator/manifest issues raised in `docs/PromiseLens_v2_followup.md` (against `61322f4` / `937e96b`) are now closed and verified in **`POLICY_VERSION="2.1.0-failclosed"`** (`34/34` tests OK):
+
+| Follow-Up Finding | Closure Implemented & Verified |
+| :--- | :--- |
+| **1. Contextual speaker could authorize change** | `_action_bearing_message()` inspects only the latest cited turn (never union of earlier context speakers). Typed `ALLOWED_TRUSTED_EVIDENCE_TYPES` enforced per op. Missing `input_obj` fails closed (`missing_input_context`). Closures (`COMPLETE`), transfers (`DELEGATE`), and `CANCEL` require human approval even in `hardened` mode. `UPDATE` requires owner, verified `trusted_evidence`, or mutual recipient acceptance following an earlier owner proposal in evidence. Unaccepted interrogative/request `CREATE` turns are held (`possible_unaccepted_request`). |
+| **2. Conditional `UPDATE` / `UNBLOCK` & duplicate `CREATE`s** | Single `_is_alarm_eligible()` gate shared across `CREATE`, `UPDATE`, and `MARK_UNBLOCKED` (conditional/tentative updates & unblocks return `WAIT_DEPENDENCY`/`HOLD_TENTATIVE` with `trigger_at=None` and `preserves_existing_alarm=True`). Content-based `idempotency_key` blocks duplicate `CREATE` entries in one response while keeping distinct tasks (`invoice` vs `slides`) independent. |
+| **3. Pilot holds carried conflicting fields** | `HOLD_ACTIONS` sanitizer forces `trigger_at=None`, `trigger_utc=None`, `closes_commitment=False`, `blocks_state_mutation=True`, and moves proposed values into separated `preview`. Default `schedule_events(..., policy_mode="pilot")`. `assert_decision_invariants()` enforced across all `892` rows in CI & tests. Added `revalidate_confirmation()`. |
+| **4. Live clock, DST spring-forward, bidirectional check, overflow** | `predict.py` defaults to live `datetime.now(timezone.utc)` (`--reference-time` strictly for replay). Trigger UTC converts back through **named `ZoneInfo(tz_name)`** (`2026-03-08 03:05 EDT - 10m -> 01:55 EST`, not nonexistent `02:55 EDT`). Bidirectional contradiction detector catches `"today"` → tomorrow. `validate_input()` + `OverflowError`/`ValueError` guards safely hold offset-less and year-0001 timestamps. |
+| **5. Native script dropped & frozen v1 unprotected** | Fixed `data/generate_dataset.py` L327 & L364 to keep **native Kannada & Malayalam script** (`"{due} {obj} ಕಳಿಸ್ತೀನಿ."` / `"{due} {obj} അയക്കാം."`). Temp-dir verification confirmed **`tom_defects=0`** across all 5 splits and restored native counts (`train: kn+ml=71`, `train_v2: 59`, `dev: 8`, `test: 10`, `challenge: 4`). Both generators now default to `data/v1_1` / `benchmark/v1_1` and refuse to overwrite frozen v1 without `--overwrite-v1`. `data_audit.py` tracks per-language native-script counts (`languages_with_zero_native_script`). |
+| **6. Evaluator contract mismatch** | `evaluate.py` preserves `stop_reason` (`"unknown"` on legacy v1 rows; `"length"` / `"prompt_overflow"` fail strict audit), supports `--strict-timezone`, adds `task_lead_verb_conflict_count` (catching `test_00352` `confirm->send`), and shares `DEFAULT_MAX_PROMPT_TOKENS=1500` / `DEFAULT_MAX_NEW_TOKENS=320` with `predict.py` and `colab_eval.py`. |
+| **7. Windows CRLF manifest failure & stale raw bundles** | Added `.gitattributes` enforcing LF for text/code/JSONL and binary for `.safetensors`/`.docx`/`.zip`/`.tgz`. Upgraded `RELEASE_MANIFEST.json` to v2 (`36` `source_files` + `6` `binary_files`, `sha256` + diagnostic `sha256_lf`). CI now always runs `--verify-source`. Added `--verify-bundle` (correctly flags `promiselens-releases/kaggle` at `937e96b` as holding pre-hardening `ede82a6` scripts until rebuilt). |
+| **8. Report count typo (`192` → `193` in v2.0)** | Corrected above; in v2.1 (`11` date-only `MARK_UNBLOCKED` moved to `HOLD_UNSCHEDULED`), pilot `HOLD_FOR_CONFIRMATION` is **`182` (`test`) / `34` (`challenge`) / `3` (`ood`)**. |
+
+---
+
 ### Exact Local Reproduction Commands
+
 ```bash
-# 1. Full P0 regression & adversarial suite (24 tests, pure stdlib)
+# 1. Full P0 regression, adversarial follow-up & invariant suite (34 tests, pure stdlib)
 python -m unittest discover -s tests -v
 
-# 2. Legacy v1 vs Hardened v2 vs Pilot replay gate (asserts 0 conditional/stale/mixed mutations)
+# 2. Legacy v1 vs Hardened v2.1 vs Pilot replay gate (asserts invariants & 0 unsafe actions)
 python evaluation/audit_replay.py --policy both --assert-safe
 
-# 3. Reproduce v1 scores + strict v2 audit diagnostics (independent owner, Wilson CIs, injection breakdown)
-python evaluation/evaluate.py --gold benchmark/test.jsonl --pred results/final_test/s2_test.jsonl --compare-baseline results/final_test/base_test.jsonl --strict-audit
-python evaluation/evaluate.py --gold benchmark/challenge.jsonl --pred results/final_test/s2_challenge.jsonl --compare-baseline results/final_test/base_challenge.jsonl --strict-audit
-python evaluation/evaluate.py --gold benchmark/realworld_ood_probe.jsonl --pred results/final_test/s2_ood.jsonl --compare-baseline results/final_test/base_ood.jsonl --strict-audit
+# 3. Reproduce v1 scores + strict v2 audit diagnostics (independent owner, Wilson CIs, injection, stop_reason, verb conflicts)
+python evaluation/evaluate.py --gold benchmark/test.jsonl --pred results/final_test/s2_test.jsonl --compare-baseline results/final_test/base_test.jsonl --strict-audit --strict-timezone
+python evaluation/evaluate.py --gold benchmark/challenge.jsonl --pred results/final_test/s2_challenge.jsonl --compare-baseline results/final_test/base_challenge.jsonl --strict-audit --strict-timezone
+python evaluation/evaluate.py --gold benchmark/realworld_ood_probe.jsonl --pred results/final_test/s2_ood.jsonl --compare-baseline results/final_test/base_ood.jsonl --strict-audit --strict-timezone
 
-# 4. Deep dataset & benchmark defect audit
+# 4. Deep dataset & benchmark defect audit (incl. per-language native-script regression checks)
 python evaluation/data_audit.py --out results/audit_v2_data_report.json
 
-# 5. Release manifest SHA-256 & safetensors header verification
+# 5. Manifest v2 verification (source subset on every checkout; full binary check for release; bundle staleness check)
+python evaluation/verify_release.py --verify-source RELEASE_MANIFEST.json
 python evaluation/verify_release.py --verify RELEASE_MANIFEST.json
+python evaluation/verify_release.py --verify-bundle path/to/release_bundle
 
 # 6. Component timing + memory fit gate (add --gguf path/to/model.gguf once converted)
 python evaluation/benchmark_runtime.py --out results/audit_v2_runtime_ryzen7_rtx3050.json
