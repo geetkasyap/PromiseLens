@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "evaluation"))
 sys.path.insert(0, str(ROOT / "inference"))
 
-from scheduler import DEFAULT_LEAD_MINUTES, schedule_events  # noqa: E402
+from scheduler import DEFAULT_LEAD_MINUTES, ground_prediction, schedule_events  # noqa: E402
 from validator import DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_PROMPT_TOKENS, parse_and_validate, validate_input  # noqa: E402
 
 
@@ -226,6 +226,7 @@ def main() -> int:
                 "stop_reason": result["stop_reason"],
                 "validation_errors": errs,
                 "parsed_output": parsed,
+                "grounded_output": ground_prediction(parsed, payload) if parsed is not None else None,
                 "policy_decisions": decisions,
             },
             indent=2,

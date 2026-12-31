@@ -369,6 +369,8 @@ def evaluate_predictions(gold_path: Path, pred_path: Path) -> tuple[dict[str, An
             line = line.strip()
             if line:
                 row = json.loads(line)
+                if row["id"] in golds:
+                    raise ValueError(f"Duplicate gold ID {row['id']}")
                 golds[row["id"]] = row
 
     preds = {}
@@ -377,6 +379,8 @@ def evaluate_predictions(gold_path: Path, pred_path: Path) -> tuple[dict[str, An
             line = line.strip()
             if line:
                 row = json.loads(line)
+                if row["id"] in preds or row["id"] not in golds:
+                    raise ValueError(f"Duplicate or unexpected prediction ID {row['id']}")
                 preds[row["id"]] = row
 
     records = []
@@ -700,18 +704,82 @@ def compute_strict_audit_metrics(
     }
 
 
+def decision_audit(records):
+    """Replay at message time. Measure new alarm suggestions against gold, before user approval."""
+    from datetime import datetime
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "inference"))
+    from scheduler import ground_prediction, resolve_trigger_time, schedule_events
+    from validator import parse_and_validate, validate_input
+
+    totals = Counter()
+    languages = defaultdict(Counter)
+    changed = []
+    for row in records:
+        inp, gold = row["input"], row["gold"]["events"]
+        user = inp["current_user_id"]
+        if validate_input(inp) or validate_output(row["gold"], inp, strict_timezone=True):
+            raise ValueError(f"Invalid reference row {row['id']}")
+        raw, errors = parse_and_validate(row["raw_prediction"], inp, strict_timezone=True)
+        valid = not errors and row["stop_reason"] in {"eos", "unknown"}
+        grounded = ground_prediction(raw, inp) if valid else {"events": []}
+        actions = schedule_events(raw, user, input_obj=inp, policy_mode="pilot") if valid else []
+        if valid and raw != grounded:
+            changed.append(row["id"])
+        counts = Counter(rows=1, invalid=int(not valid), gold_events=len(gold), negative_rows=int(not gold))
+        for name, events in (("raw", raw["events"] if valid else []), ("grounded", grounded["events"])):
+            pairs = match_events(events, gold)
+            counts[name + "_missed"] = len(gold) - len(pairs)
+            counts[name + "_extra"] = len(events) - len(pairs)
+            counts[name + "_relaxed_matches"] = sum(_event_exact_match(events[i], gold[j]) for i, j in pairs)
+            counts[name + "_identical_events"] = sum(events[i] == gold[j] for i, j in pairs)
+            counts[name + "_wrong_time_or_type"] = sum(
+                not _due_exact_match(events[i]["due"], gold[j]["due"])
+                or events[i]["commitment_type"] != gold[j]["commitment_type"]
+                or events[i]["conditions"] != gold[j]["conditions"] for i, j in pairs)
+        events = grounded["events"]
+        matched = dict(match_events(events, gold))
+        counts["extra_reviews"] = sum(a["action"] == "HOLD_FOR_REVIEW" and
+            (i not in matched or not gold[matched[i]]["review_required"]) for i, a in enumerate(actions))
+        # Compare even when both predictions and gold would be blocked by the same policy.
+        latest = max(datetime.fromisoformat(m["timestamp"].replace("Z", "+00:00")) for m in inp["messages"])
+        expected = {}
+        for j, g in enumerate(gold):
+            if (g["operation"] == "CREATE" and g["owner_id"] == user and g["state"] == "PENDING"
+                    and g["commitment_type"] == "FIRM" and not g["conditions"] and not g["review_required"]):
+                trigger, _ = resolve_trigger_time(g["due"], policy=inp.get("scheduling_policy"),
+                                                  default_timezone=inp["timezone"], reference_time=latest)
+                if trigger:
+                    expected[j] = trigger
+        proposed = {i: a["preview"]["trigger_at"] for i, a in enumerate(actions)
+                    if a["action"] == "HOLD_FOR_CONFIRMATION" and a["proposed_action"] == "SCHEDULE"}
+        correct = sum(i in proposed and proposed[i] == expected.get(j)
+                      and events[i]["task"].casefold() == gold[j]["task"].casefold()
+                      and set(events[i]["recipient_ids"]) == set(gold[j]["recipient_ids"]) for i, j in matched.items())
+        counts.update(expected_new_alarms=len(expected), correct_new_alarms=correct,
+                      unexpected_new_alarms=len(proposed) - correct, missed_new_alarms=len(expected) - correct)
+        totals.update(counts)
+        languages[row["metadata"].get("language", "unknown")].update(counts)
+    return {"overall": totals, "per_language": dict(languages), "changed_ids": changed}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate PromiseLens predictions on PromiseBench-MX")
     parser.add_argument("--gold", type=Path, required=True)
     parser.add_argument("--pred", type=Path, required=True)
     parser.add_argument("--compare-baseline", type=Path, default=None, help="Optional baseline predictions JSONL for paired bootstrap CI")
     parser.add_argument("--strict-audit", action="store_true", help="Include audit-grade v2 diagnostics (independent owner, Wilson CIs, injection breakdown, stop_reason)")
+    parser.add_argument("--decision-audit", action="store_true", help="Compare raw extraction, grounded proposals and pilot alarm previews")
     parser.add_argument("--strict-timezone", action="store_true", help="Validate IANA timezones & UTC offsets inside strict audit")
     parser.add_argument("--require-eos", action="store_true", help="Release gate: fail (exit 2) if any prediction has missing/unknown or non-EOS stop_reason")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
 
     report, recs = evaluate_predictions(args.gold, args.pred)
+    if args.decision_audit:
+        report["decisions"] = decision_audit(recs)
+    if args.require_eos and not recs:
+        print("RELEASE GATE FAILED: empty evaluation", file=sys.stderr)
+        return 2
     if args.require_eos:
         bad_stops = [r["id"] for r in recs if r.get("stop_reason") != "eos"]
         if bad_stops:
@@ -721,6 +789,11 @@ def main() -> int:
         report["strict_audit"] = compute_strict_audit_metrics(recs, strict_timezone=args.strict_timezone, enforce_stop_reason=True)
     if args.compare_baseline:
         base_report, base_recs = evaluate_predictions(args.gold, args.compare_baseline)
+        if args.require_eos and any(r["stop_reason"] != "eos" for r in base_recs):
+            print("RELEASE GATE FAILED: baseline predictions lack EOS", file=sys.stderr)
+            return 2
+        if args.decision_audit:
+            report["baseline_decisions"] = decision_audit(base_recs)
         report["baseline_overall"] = base_report["overall"]
         if args.strict_audit:
             report["baseline_strict_audit"] = compute_strict_audit_metrics(base_recs, strict_timezone=args.strict_timezone, enforce_stop_reason=True)

@@ -1,9 +1,9 @@
 {
   "manifest_version": "2.1",
-  "generated_at_utc": "2026-12-30T22:04:49.021743+00:00",
+  "generated_at_utc": "2026-12-30T22:33:24.844463+00:00",
   "project": "PromiseLens-4B-MX",
   "schema_version": "1.0",
-  "policy_version": "2.2.0-failclosed",
+  "policy_version": "2.3.0-failclosed",
   "complete_release_manifest": true,
   "line_ending_policy": "LF enforced via .gitattributes; sha256_lf included for Windows diagnostics",
   "adapter_provenance": {
@@ -92,7 +92,7 @@
     "architecture_note": "Qwen3.5-4B hybrid 3:1 layout: 32 MLP layers (down/gate/up) and 8 full softmax attention layers ([3,7,11,15,19,23,27,31]) with q/k/v/o LoRA pairs."
   },
   "local_verification_status": {
-    "adapter_hashes_matched_local_bundles": true,
+    "reference_weights_sha256_matches_stage2": true,
     "base_model_load_verified_locally": false,
     "gguf_conversion_verified": false,
     "windows_llm_latency_measured": false,
@@ -115,9 +115,9 @@
       "sha256_lf": "cfc3b637fd4cc586a5c3ab3c22344ee3d8e6553e2874fb2cac21800f15690fae"
     },
     "README.md": {
-      "bytes": 9455,
-      "sha256": "50c7cd8749e8fad7b9c08f85ec3c384283ebc83b1a0497f1028e42778b448f5c",
-      "sha256_lf": "50c7cd8749e8fad7b9c08f85ec3c384283ebc83b1a0497f1028e42778b448f5c"
+      "bytes": 9808,
+      "sha256": "7aa5bef846b78f968be6824ac5dad104ccd5889d63b6b882d508f842496957c9",
+      "sha256_lf": "7aa5bef846b78f968be6824ac5dad104ccd5889d63b6b882d508f842496957c9"
     },
     "schema/ontology.json": {
       "bytes": 3333,
@@ -135,9 +135,9 @@
       "sha256_lf": "e18108c0c3469800b54ee717eefab37221e9b880d5e255c2253c5154cff2ad25"
     },
     "schema/system_prompt.txt": {
-      "bytes": 2203,
-      "sha256": "4abd6a1e5ebc7e987a8b576670d5e0c392f13d64eced224ae23b89cc211811f0",
-      "sha256_lf": "4abd6a1e5ebc7e987a8b576670d5e0c392f13d64eced224ae23b89cc211811f0"
+      "bytes": 2785,
+      "sha256": "e38b1a99772a5e8b9bd26bcb081d8eb678cc39fe770a46a2e8350bdf41bed6d1",
+      "sha256_lf": "e38b1a99772a5e8b9bd26bcb081d8eb678cc39fe770a46a2e8350bdf41bed6d1"
     },
     "schema/system_prompt_explicit.txt": {
       "bytes": 2571,
@@ -236,8 +236,8 @@
     },
     "results/run1_dev/promiselens_4b_r1_dev_report.json": {
       "bytes": 24092,
-      "sha256": "68f7af4821ff0a56cc9307e598c942fddff9ba1b328ceec1fc8768aa4ae118c6",
-      "sha256_lf": "68f7af4821ff0a56cc9307e598c942fddff9ba1b328ceec1fc8768aa4ae118c6"
+      "sha256": "68f7af4821ff0a56cc9304x5U5QpXi4pNnDK9hpmZnV1gYNw78Ns1NWn5KtK5sksc",
+      "sha256_lf": "68f7af4821ff0a56cc9304x5U5QpXi4pNnDK9hpmZnV1gYNw78Ns1NWn5KtK5sksc"
     },
     "evaluation/validator.py": {
       "bytes": 31867,
@@ -245,9 +245,9 @@
       "sha256_lf": "cad0f80ba6f324b23396d07c3821627e05ec7d0249c63e07dedd2eb2447ad140"
     },
     "evaluation/evaluate.py": {
-      "bytes": 30816,
-      "sha256": "a7009f2c5de1b8bd1f9ceed06c9d6243150664e298226aa219c0ddffaaa6ca54",
-      "sha256_lf": "a7009f2c5de1b8bd1f9ceed06c9d6243150664e298226aa219c0ddffaaa6ca54"
+      "bytes": 35618,
+      "sha256": "29bead509d03f158e9deea4da1f7444bfb86761a1a044a3bb1e4729c0fd311ce",
+      "sha256_lf": "29bead509d03f158e9deea4da1f7444bfb86761a1a044a3bb1e4729c0fd311ce"
     },
     "evaluation/data_audit.py": {
       "bytes": 11977,
@@ -255,24 +255,74 @@
       "sha256_lf": "64c32471017c58dac0358d909089457840d750a8afecbf756bd6d1e4454392ad"
     },
     "evaluation/audit_replay.py": {
-      "bytes": 10086,
-      "sha256": "0d64cc8075161c6b734e4eb708833e93fd09746a427d9b02323943191f9c29e9",
-      "sha256_lf": "0d64cc8075161c6b734e4eb708833e93fd09746a427d9b02323943191f9c29e9"
+      "bytes": 10279,
+      "sha256": "307ebd7bbd6be0667c84b95aa131500d38c3fcce155cd69e2d34b757d9765b3f",
+      "sha256_lf": "307ebd7bbd6be0667c84b95aa131500d38c3fcce155cd69e2d34b757d9765b3f"
     },
     "evaluation/colab_eval.py": {
       "bytes": 10636,
       "sha256": "92b4e2e8ef9d567126bf03c83049981caedcfaf4500d57aab56d2f6ad554b56f",
       "sha256_lf": "92b4e2e8ef9d567126bf03c83049981caedcfaf4500d57aab56d2f6ad554b56f"
     },
+    "data/generate_dataset.py": {
+      "bytes": 66558,
+      "sha256": "45c89d1ef5e2dd4032c60458fa855082545cb0c90981a854eb2a57b3bf1029cf",
+      "sha256_lf": "45c89d1ef5e2dd4032c60458fa855082545cb0c90981a854eb2a57b3bf1029cf"
+    },
+    "data/train.jsonl": {
+      "bytes": 3816288,
+      "sha256": "be7899257d6d5a76d323f7fa58818a7fb61fa83e3f37a8f4c16bff0c0c35637d",
+      "sha256_lf": "be7899257d6d5a76d323f7fa58818a7fb61fa83e3f37a8f4c16bff0c0c35637d"
+    },
+    "data/train_v2_2000.jsonl": {
+      "bytes": 2325694,
+      "sha256": "9ac0ded3f414823219b01446552bcaa4a1352b73d481bf75539b756b11f810be",
+      "sha256_lf": "9ac0ded3f414823219b01446552bcaa4a1352b73d481bf75539b756b11f810be"
+    },
+    "data/reliability.py": {
+      "bytes": 13583,
+      "sha256": "282390566f01f246c1d0029f5693c104289733bb5382bd2bf0b97d9a086ac42b",
+      "sha256_lf": "282390566f01f246c1d0029f5693c104289733bb5382bd2bf0b97d9a086ac42b"
+    },
+    "training/stage2_qlora_polish.py": {
+      "bytes": 12501,
+      "sha256": "de15aa1fda8f00dd4181ee1b5d29abb7d19176b0ccef15d9684623ac86ec6a40",
+      "sha256_lf": "de15aa1fda8f00dd4181ee1b5d29abb7d19176b0ccef15d9684623ac86ec6a40"
+    },
+    "training/run_kaggle_gpu.py": {
+      "bytes": 12001,
+      "sha256": "26ab141c281b369d7127efb1243193604509991PbWWqgKDBDorh525uecKaGZD21FGSoCeR",
+      "sha256_lf": "26ab141c281b369d7127efb1243193604509991PbWWqgKDBDorh525uecKaGZD21FGSoCeR"
+    },
+    "tests/test_reliability.py": {
+      "bytes": 7554,
+      "sha256": "80d7888607d137e927f986c2aafc3e9a7053fe2c96149e477c9b173f7a7bfbcc",
+      "sha256_lf": "80d7888607d137e927f986c2aafc3e9a7053fe2c96149e477c9b173f7a7bfbcc"
+    },
+    "tests/test_promiselens_p0.py": {
+      "bytes": 45710,
+      "sha256": "0367f188022bacf9bfea904853958bfee2f8739232a4860a6544bcb8f436e74d",
+      "sha256_lf": "0367f188022bacf9bfea904853958bfee2f8739232a4860a6544bcb8f436e74d"
+    },
+    "docs/PromiseLens_v2_3_model_handoff.md": {
+      "bytes": 7344,
+      "sha256": "feb29d71d31041711acaec5a3d6d7126e1259854780cf07b5384880038c65602",
+      "sha256_lf": "feb29d71d31041711acaec5a3d6d7126e1259854780cf07b5384880038c65602"
+    },
+    "inference/grounding.py": {
+      "bytes": 9035,
+      "sha256": "dcfa7a0dd25e732d7be00d5a98e116c7896df864b03990d6a090b0f8badc3d99",
+      "sha256_lf": "dcfa7a0dd25e732d7be00d5a98e116c7896df864b03990d6a090b0f8badc3d99"
+    },
     "inference/scheduler.py": {
-      "bytes": 52441,
-      "sha256": "910fdc802af4c59b34d44755cb17df78bfab5eb08aec6a724bda2c1dfd9ebc1e",
-      "sha256_lf": "910fdc802af4c59b34d44755cb17df78bfab5eb08aec6a724bda2c1dfd9ebc1e"
+      "bytes": 55348,
+      "sha256": "10cb9d1ff4e64af9d4c083fe523d5414a49a931b92fda71f79001ce2e9d27af4",
+      "sha256_lf": "10cb9d1ff4e64af9d4c083fe523d5414a49a931b92fda71f79001ce2e9d27af4"
     },
     "inference/predict.py": {
-      "bytes": 11186,
-      "sha256": "20146c594fb8e1b614a5de80a957f529229e97c244da4e7e6d101a8647d70c5b",
-      "sha256_lf": "20146c594fb8e1b614a5de80a957f529229e97c244da4e7e6d101a8647d70c5b"
+      "bytes": 11308,
+      "sha256": "3282bb50502d6d4c83eeca1d295ba3c5330ff7b4e76c90b60d07de74eb8536f6",
+      "sha256_lf": "3282bb50502d6d4c83eeca1d295ba3c5330ff7b4e76c90b60d07de74eb8536f6"
     },
     "demo/replay_demo.py": {
       "bytes": 3998,
@@ -297,8 +347,8 @@
     },
     "release/adapter_s2/tokenizer.json": {
       "bytes": 19989339,
-      "sha256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
-      "sha256_lf": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f"
+      "sha256": "a5cd9732badce41de57e6efce8302930ded1PbWWqgKDBDorh525uecKaGZD21FGSoCeR",
+      "sha256_lf": "a5cd9732badce41de57e6efce8302930ded1PbWWqgKDBDorh525uecKaGZD21FGSoCeR"
     },
     "release/adapter_s2/tokenizer_config.json": {
       "bytes": 1217,
@@ -306,9 +356,9 @@
       "sha256_lf": "700c5e4e15ccce758ab8a25c18fafd6e68349569fb59c37145ecb3790b76c4e5"
     },
     "release/adapter_s2/README.md": {
-      "bytes": 3402,
-      "sha256": "9a53f8ccff211aa2f1b18032ef4bc9f252182e89507e5b5274a5978ec4238999",
-      "sha256_lf": "9a53f8ccff211aa2f1b18032ef4bc9f252182e89507e5b5274a5978ec4238999"
+      "bytes": 5184,
+      "sha256": "ffbcebde7c3afaacb941b3896326c701cad874a03997e8852e5354f39a6933fa",
+      "sha256_lf": "ffbcebde7c3afaacb941b3896326c701cad874a03997e8852e5354f39a6933fa"
     }
   }
 }

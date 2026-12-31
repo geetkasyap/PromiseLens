@@ -58,6 +58,16 @@ SOURCE_REL_PATHS = [
     "evaluation/data_audit.py",
     "evaluation/audit_replay.py",
     "evaluation/colab_eval.py",
+    "data/generate_dataset.py",
+    "data/train.jsonl",
+    "data/train_v2_2000.jsonl",
+    "data/reliability.py",
+    "training/stage2_qlora_polish.py",
+    "training/run_kaggle_gpu.py",
+    "tests/test_reliability.py",
+    "tests/test_promiselens_p0.py",
+    "docs/PromiseLens_v2_3_model_handoff.md",
+    "inference/grounding.py",
     "inference/scheduler.py",
     "inference/predict.py",
     "demo/replay_demo.py",
@@ -156,7 +166,7 @@ def build_manifest(root: Path = ROOT, *, allow_partial_source_only: bool = False
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "project": "PromiseLens-4B-MX",
         "schema_version": "1.0",
-        "policy_version": "2.2.0-failclosed",
+        "policy_version": "2.3.0-failclosed",
         "complete_release_manifest": not missing_binary,
         "line_ending_policy": "LF enforced via .gitattributes; sha256_lf included for Windows diagnostics",
         "adapter_provenance": {
@@ -171,7 +181,9 @@ def build_manifest(root: Path = ROOT, *, allow_partial_source_only: bool = False
         },
         "adapter_safetensors_inspection": inspect_safetensors_header(sf_path) if sf_path.exists() else None,
         "local_verification_status": {
-            "adapter_hashes_matched_local_bundles": True,
+            "reference_weights_sha256_matches_stage2": binary_files.get(
+                "release/adapter_s2/adapter_model.safetensors", {}
+            ).get("sha256") == "a1b9be1623dc88ae810777553333649ceb26ec523768b1eda94cd07e6a82da98",
             "base_model_load_verified_locally": False,
             "gguf_conversion_verified": False,
             "windows_llm_latency_measured": False,
@@ -227,6 +239,7 @@ def verify_bundle_against_source(bundle_dir: Path, root: Path = ROOT) -> list[st
     """Compare packaged HF/Kaggle release directory against current repo source (catches stale bundles)."""
     check_rels = [
         "LICENSE",
+        "inference/grounding.py",
         "inference/scheduler.py",
         "inference/predict.py",
         "evaluation/validator.py",

@@ -22,6 +22,7 @@ from scheduler import (  # noqa: E402
 )
 from validator import parse_and_validate, parse_strict_json, validate_input, validate_output  # noqa: E402
 from verify_release import verify_manifest  # noqa: E402
+from grounding import ground_prediction
 
 
 def _load_map(rel: str) -> dict[str, dict]:
@@ -657,7 +658,12 @@ class TestFailClosedPolicyGoldenCases(unittest.TestCase):
         bad_rev = prepare_atomic_commit(with_env, stored_target=ex[0], current_target_revision=88, reference_time=datetime.fromisoformat("2026-12-31T12:00:00+05:30"), consumed_decision_ids=consumed)
         self.assertFalse(bad_rev["ok"])
         self.assertEqual(bad_rev["reason"], "stale_target_revision")
-        good_once = prepare_atomic_commit(with_env, stored_target=ex[0], current_target_revision=3, reference_time=datetime.fromisoformat("2026-12-31T12:00:00+05:30"), consumed_decision_ids=consumed)
+        check = dict(current_target_revision=3, reference_time=datetime.fromisoformat("2026-12-31T12:00:00+05:30"), consumed_decision_ids=consumed)
+        for rev in (None, 2, True):
+            self.assertFalse(prepare_atomic_commit(with_env, stored_target=ex[0], current_source_revision=rev, **check)["ok"])
+        for change in ({"id": "other"}, {"state": "COMPLETED"}, {"conditions": ["pending"]}):
+            self.assertFalse(prepare_atomic_commit(with_env, stored_target={**ex[0], **change}, current_source_revision=1, **check)["ok"])
+        good_once = prepare_atomic_commit(with_env, stored_target=ex[0], current_source_revision=1, **check)
         self.assertTrue(good_once["ok"])
         self.assertTrue(good_once["replaces_existing_alarm"])
         replay_same = prepare_atomic_commit(with_env, stored_target=ex[0], current_target_revision=3, reference_time=datetime.fromisoformat("2026-12-31T12:00:00+05:30"), consumed_decision_ids=consumed)
@@ -677,7 +683,9 @@ class TestFullReplaySafetyAndEvaluator(unittest.TestCase):
                 for payload in (obj, g["expected_output"]):
                     for mode in ("hardened", "pilot"):
                         decisions = schedule_events(payload, inp["current_user_id"], inp.get("scheduling_policy"), input_obj=inp, policy_mode=mode)
-                        for ev, dec in zip(payload["events"], decisions, strict=True):
+                        effective = ground_prediction(payload, inp)
+                        self.assertEqual(validate_output(effective, inp), [])
+                        for ev, dec in zip(effective["events"], decisions, strict=True):
                             assert_decision_invariants(dec)
                             if dec["action"] == "SCHEDULE":
                                 self.assertEqual(mode, "hardened")

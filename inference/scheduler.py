@@ -1,6 +1,6 @@
 """Fail-closed deterministic reminder policy & decision engine for PromiseLens v1.0.
 
-POLICY_VERSION = "2.2.0-failclosed" — closes every finding in docs/PromiseLens_v2_1_recheck.md:
+Policy v2.3 also grounds review suggestions in cited message text.
 1. Trusted local envelope (`local_context`, outside strict v1 model input):
    - Carries `account_id`, `source_id`, `source_revision`, `target_revisions`, `decision_id`, and
      `trusted_evidence_verified` (only entries with strict `verified is True` and `status == "verified"`).
@@ -57,7 +57,12 @@ from validator import (  # noqa: E402
     validate_timezone_name,
 )
 
-POLICY_VERSION = "2.2.0-failclosed"
+if __package__:
+    from .grounding import ground_prediction
+else:
+    from grounding import ground_prediction
+
+POLICY_VERSION = "2.3.0-failclosed"
 DEFAULT_LEAD_MINUTES = 10  # Aligned with Blueprint §08 & Windows Engineering Design §04
 
 HOLD_ACTIONS = frozenset({
@@ -120,7 +125,7 @@ _PROPOSAL_PATTERNS = re.compile(
     re.IGNORECASE,
 )
 _ACCEPTANCE_PATTERNS = re.compile(
-    r"\b(yes|yeah|yep|sure|ok|okay|works|agreed|let's lock|lock|fine|sounds good|confirmed|approved|haan|ha|sari|sare|sheri|sahi rahega|pakka|sari)\b",
+    r"\b(yes|yeah|yep|sure|ok|okay|works|agreed|let's lock|lock|fine|sounds good|confirmed|approved|haan|ha|sari|sare|sheri|sahi rahega|pakka|me viene bien)\b",
     re.IGNORECASE,
 )
 _QUESTION_REQUEST_PATTERNS = re.compile(
@@ -277,6 +282,8 @@ def revalidate_confirmation(
     if decision.get("action") != "HOLD_FOR_CONFIRMATION" or not isinstance(decision.get("preview"), dict):
         return False, "not_a_confirmation_preview"
     did = decision.get("decision_id")
+    if not did:
+        return False, "missing_decision_id"
     if consumed_decision_ids is not None and did and did in consumed_decision_ids:
         return False, "confirmation_already_consumed"
 
@@ -321,14 +328,13 @@ def prepare_atomic_commit(
     current_target_revision: int | None,
     reference_time: datetime,
     consumed_decision_ids: set[str],
+    current_source_revision: str | int | None = None,
+    current_local_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Reference atomic approval check (reload -> verify revision/owner/state/clock -> consume token)."""
     target_id = decision.get("target_id")
     if target_id is not None and stored_target is None:
         return {"ok": False, "reason": "target_deleted_or_missing", "action": "HOLD_FOR_REVIEW"}
-    if stored_target is not None and decision.get("preview", {}).get("action") != "DELEGATE":
-        if stored_target.get("owner_id") != decision.get("owner_id"):
-            return {"ok": False, "reason": "stored_owner_changed", "action": "HOLD_FOR_REVIEW"}
     ok, why = revalidate_confirmation(
         decision,
         current_target_revision=current_target_revision,
@@ -338,6 +344,21 @@ def prepare_atomic_commit(
     )
     if not ok:
         return {"ok": False, "reason": why, "action": "HOLD_FOR_REVIEW"}
+    expected = decision.get("source_revision")
+    if (type(expected) not in (int, str) or expected == "" or type(expected) is not type(current_source_revision)
+            or expected != current_source_revision):
+        return {"ok": False, "reason": "missing_or_stale_source_revision", "action": "HOLD_FOR_REVIEW"}
+    if stored_target is not None:
+        action = decision["preview"]["action"]
+        if action != "DELEGATE" and stored_target.get("owner_id") != decision.get("owner_id"):
+            return {"ok": False, "reason": "stored_owner_changed", "action": "HOLD_FOR_REVIEW"}
+        if not target_id or stored_target.get("id") != target_id or stored_target.get("state") not in {
+            "PENDING", "CONDITIONAL", "PROPOSED_UPDATE", "BLOCKED", "CLAIMED_COMPLETE", "DELEGATION_PROPOSED"
+        }:
+            return {"ok": False, "reason": "target_missing_changed_or_closed", "action": "HOLD_FOR_REVIEW"}
+        if (action in {"UPDATE", "UNBLOCK"} and _has_existing_unresolved_dependency(stored_target)
+                and not _has_verified_evidence(DEPENDENCY_RESOLUTION_TYPES, target_id, current_local_context)):
+            return {"ok": False, "reason": "stored_dependency_unresolved", "action": "HOLD_FOR_REVIEW"}
     did = decision.get("decision_id")
     if did:
         consumed_decision_ids.add(did)
@@ -657,6 +678,12 @@ def _detect_temporal_word_conflict(
     if not valid_locals:
         return False
     latest_local = max(valid_locals)
+    zi, _ = _resolve_zone(input_obj.get("timezone"))
+    if zi is not None:
+        try:
+            latest_local = latest_local.astimezone(zi)
+        except (OverflowError, ValueError):
+            return True
     latest_date = latest_local.date()
 
     due = ev.get("due", {})
@@ -670,7 +697,7 @@ def _detect_temporal_word_conflict(
     day_delta = (due_date - latest_date).days
 
     expr = due.get("expression") or ""
-    if day_delta == 0 and _contains_term(expr, _TOMORROW_WORDS):
+    if day_delta != 1 and _contains_term(expr, _TOMORROW_WORDS):
         return True
     if (
         day_delta == 0
@@ -690,6 +717,13 @@ def _detect_temporal_word_conflict(
         return False
 
     combined = " ".join(m.get("text", "") for m in msgs)
+    if due.get("kind") == "EXACT" and ev.get("commitment_type") == "FIRM":
+        clocks = re.findall(r"(?<!\d)(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\b", combined, re.I)
+        if len(clocks) == 1:
+            hour, minute, half = clocks[0]
+            hh = int(hour) % 12 + (12 if half.lower() == "p" else 0)
+            if due["datetime"][11:16] != f"{hh:02d}:{minute or '00'}":
+                return True
     if day_delta == 0:
         if ("ನಾಳೆ" in combined or "നാളെ" in combined) and not _contains_term(expr, ("nale", "naale", "ನಾಳೆ", "നാളെ")):
             return True
@@ -734,6 +768,8 @@ def _check_actor_and_ownership(
         # Require positive owner acceptance on the action-bearing turn for current_user_id commitments!
         if owner == current_user_id and action_speaker != owner:
             return ["missing_owner_acceptance"]
+        if owner == current_user_id and _QUESTION_REQUEST_PATTERNS.search(action_msg["text"]):
+            return ["owner_question_needs_review"]
         return []
 
     if existing_target is None:
@@ -772,9 +808,12 @@ def _check_actor_and_ownership(
             action_speaker in recipients
             and prior_owner_proposal
             and not _QUESTION_REQUEST_PATTERNS.search(action_txt)
+            and not re.search(r"\b(no|not|never|don't|doesn't|nahi)\b", action_txt, re.I)
             and bool(_ACCEPTANCE_PATTERNS.search(action_txt))
         )
-        if not has_trusted and action_speaker != owner and not recipient_explicit_acceptance:
+        if not has_trusted and action_speaker == owner and _QUESTION_REQUEST_PATTERNS.search(action_txt):
+            flags.append("proposal_not_confirmed")
+        elif not has_trusted and action_speaker != owner and not recipient_explicit_acceptance:
             flags.append("unauthorized_update_speaker")
     elif op == "CONFIRM_DELEGATION":
         new_owner = ev.get("owner_id")
@@ -809,6 +848,8 @@ def _is_alarm_eligible(
 
 def _finalize_action(act_obj: ReminderAction) -> dict[str, Any]:
     if act_obj.action in HOLD_ACTIONS:
+        if act_obj.action != "HOLD_FOR_CONFIRMATION":
+            act_obj.trigger_at = act_obj.trigger_utc = None
         act_obj.preview = {
             "action": act_obj.proposed_action or act_obj.action,
             "trigger_at": act_obj.trigger_at,
@@ -948,6 +989,9 @@ def schedule_events(
             )
         ]
 
+    original = payload
+    if input_obj:
+        payload = ground_prediction(original, input_obj)
     events = payload.get("events", [])
     if not events:
         return []
@@ -997,6 +1041,8 @@ def schedule_events(
         action_msg = cited_msgs[-1] if cited_msgs else None
 
         review_reasons: list[str] = []
+        if idx >= len(original["events"]) or ev != original["events"][idx]:
+            review_reasons.append("source_evidence_correction")
         if model_review:
             review_reasons.append("model_review_required")
         if idx in conflict_idxs:
@@ -1032,12 +1078,14 @@ def schedule_events(
             _check_actor_and_ownership(ev, existing_target, input_obj, cited_msgs, current_user_id, local_context)
         )
 
-        # Preserve unresolved existing dependencies on UPDATE unless verified resolution evidence is present
+        # A model claim cannot clear a stored approval requirement.
         existing_dep_blocked = (
-            op == "UPDATE"
+            op in {"UPDATE", "MARK_UNBLOCKED"}
             and _has_existing_unresolved_dependency(existing_target)
             and not _has_verified_evidence(DEPENDENCY_RESOLUTION_TYPES, target_id, local_context)
         )
+        if existing_target and existing_target["state"] in {"COMPLETED", "CANCELLED", "DELEGATED"}:
+            review_reasons.append("closed_target")
 
         if op != "CREATE" and existing_target is not None and _detect_ambiguous_existing_candidates(ev, existing_list):
             msg_blob = (action_msg.get("text", "") if action_msg else "")
@@ -1123,6 +1171,9 @@ def schedule_events(
                     preserves_alarm = False
                     replaces_alarm = True
                     reason = tinfo["reason"]
+        elif op == "MARK_UNBLOCKED" and existing_dep_blocked:
+            act = "WAIT_DEPENDENCY"
+            reason = "unresolved_existing_dependency_preserved"
         elif op == "MARK_UNBLOCKED":
             eligible, block_reason = _is_alarm_eligible(ev, current_user_id, tinfo, review_reasons)
             if block_reason == "conditional_dependency_pending":

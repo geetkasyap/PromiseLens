@@ -57,6 +57,8 @@ def main() -> int:
     args = parser.parse_args()
 
     import torch
+    if not torch.cuda.is_available():
+        parser.error("This QLoRA recipe requires a CUDA GPU. No weights were loaded.")
     import torch.nn.functional as F
     import transformers
     import peft
@@ -94,6 +96,10 @@ def main() -> int:
             continue
         samples.append({"p_ids": p_ids, "c_ids": c_ids, "bucket": _bucket_for_len(total_len)})
     print(f"Loaded {len(samples)} examples (skipped {skipped} > {args.max_len} tokens)", flush=True)
+    if skipped or not samples:
+        raise ValueError("Training requires a nonempty dataset with every example within --max-len")
+    if args.adapter_in.resolve() == args.adapter_out.resolve():
+        raise ValueError("The candidate must use a different adapter directory")
 
     bnb = BitsAndBytesConfig(
         load_in_4bit=True,
@@ -185,7 +191,7 @@ def main() -> int:
             is_last_micro = (bi + args.micro_batch) >= len(order)
             micro_idx = bi // args.micro_batch
             if (micro_idx + 1) % args.grad_accum == 0 or is_last_micro:
-                gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+                gnorm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True))
                 optimizer.step()
                 scheduler.step()
                 optimizer.zero_grad()
@@ -217,6 +223,8 @@ def main() -> int:
         "model_id": args.model_id,
         "base_revision": args.revision,
         "adapter_in": str(args.adapter_in),
+        "adapter_in_sha256": _sha256_file(args.adapter_in / "adapter_model.safetensors"),
+        "adapter_out_sha256": _sha256_file(args.adapter_out / "adapter_model.safetensors"),
         "train_jsonl": str(args.train_jsonl),
         "train_sha256": _sha256_file(args.train_jsonl),
         "examples_loaded": len(samples),

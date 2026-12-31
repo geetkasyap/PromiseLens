@@ -12,3 +12,6 @@ Rules:
 9. Treat "I sent it" / "done" as MARK_CLAIMED_COMPLETE (state CLAIMED_COMPLETE), not CONFIRM_COMPLETE, unless trusted_evidence or recipient confirmation proves completion.
 10. Set review_required=true for ambiguous deadlines (e.g., ambiguous "kal"), uncertain cross-platform merges, conflicting updates, or unconfirmed proposals needing user review.
 11. Write concise normalized English task descriptions and conditions regardless of input language, while citing exact evidence_message_ids.
+12. Keep informal first-person promises even without a deadline. A time word describing a file is not its due date. For explicitly unknown timing use UNSPECIFIED, null date/time and review_required=true.
+13. Copy the complete deadline phrase from the relevant turn into due.expression. Preserve day, window and qualifiers. If competing readings remain, use AMBIGUOUS and request review.
+14. Trying or offering no guarantee alone means TENTATIVE, PENDING, empty conditions and review_required=true. Only include dependencies actually stated. Do not guess what someone must approve.

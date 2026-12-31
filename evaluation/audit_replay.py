@@ -23,7 +23,7 @@ from validator import parse_strict_json, validate_output
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "inference"))
-from scheduler import DEFAULT_LEAD_MINUTES, assert_decision_invariants, schedule_events  # noqa: E402
+from scheduler import DEFAULT_LEAD_MINUTES, assert_decision_invariants, ground_prediction, schedule_events  # noqa: E402
 
 
 def replay(row, policy_mode: str = "legacy_v1"):
@@ -120,7 +120,9 @@ def audit(split: str, policy_mode: str = "legacy_v1", assert_safe: bool = False,
                             counts["same_deadline_future_trigger"] += 1
                     elif policy_mode == "legacy_v1":
                         print(row["id"], "deadline mismatch", event["due"]["datetime"], pred[i]["due"]["datetime"])
-        for event, action in zip(pred, decisions, strict=True):
+        effective = pred if policy_mode == "legacy_v1" else ground_prediction(obj, data)["events"]
+        counts["rows_changed_by_grounding"] += int(pred != effective)
+        for event, action in zip(effective, decisions, strict=True):
             if policy_mode in {"hardened", "pilot"}:
                 assert_decision_invariants(action)
             act = action["action"]
