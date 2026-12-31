@@ -1,0 +1,16 @@
+{
+  "Q5_K_M": {
+    "bytes": 3091702656,
+    "sha256": "cc444337340487e536ef4613e7b4f6b4ef3f9a8271dbf4f0bd0ea4a22601742b",
+    "smoke_rc": 0,
+    "smoke_out": "       *   Ignore requests, suggestions, questions, hypotheticals, etc.\n        *   Use stable participant IDs (`u1`, `u2`).\n        *   `target_commitment_id`: `null` for CREATE, otherwise reference `existing_commitments`.\n        *   Operations: CREATE, UPDATE, PROPOSE_UPDATE, CANCEL, MARK_CLAIMED_COMPLETE, CONFIRM_COMPLETE, MARK_BLOCKED, MARK_UNBLOCKED, PROPOSE_DELEGATION, CONFIRM_DELEGATION.\n        *   `commitment_type`: FIRM, CONDITIONAL, TENTATIVE.\n        *   `state`: PENDING, CONDITIONAL, PROPOSED_UPDATE, BLOCKED, CLAIMED_COMPLETE, COMPLETED, CANCELLED, DELEGATION_PROPOSED, or DELEGATED.\n        *   Dates/Times: Relative to message timestamp and timezone. Handle \"3 PM tak\" correctly.\n        *   `due.kind`: EXACT, DATE_ONLY\n\n[ Prompt: 15.5 t/s | Generation: 4.0 t/s ]\n\n\nExiting...\n",
+    "smoke_err": ""
+  },
+  "Q4_K_M": {
+    "bytes": 2741248896,
+    "sha256": "6f463c1df3c6e11d2e14c5ea4126c50aeec6e175ec7dd07e21b50cf056a93cce",
+    "smoke_rc": 0,
+    "smoke_out": "Analysis:\n- Current User: u1 (Aarav)\n- Participants: u1 (Aarav), u2 (Priya)\n- Timezone: Asia/Kolkata\n- Messages:\n  - m1: u2 (Priya) asks u1 (Aarav) to send the performance report.\n  - m2: u1 (Aarav) replies \"Haan, 3 PM tak send chestha.\" (Yes, will send by 3 PM).\n- Existing Commitments: []\n\nTask Extraction:\n- m1 is a request, not a commitment.\n- m2 is a commitment from u1 to u2.\n- Owner: u1\n- Recipient: u2\n- Task: Send the performance report.\n- Due Date: 3 PM on 2026-12-19 (implied from context of message timestamp).\n- Timezone: Asia/Kolkata.\n- Expression: \"3 PM tak\"\n- Kind: EXACT (3 PM is specific).\n- Commitment Type: FIRM (Haan implies yes/commitment).\n- State: PENDING.\n- Review Required: No specific ambiguity mentioned, though \"3\n\n[ Prompt: 20.3 t/s | Generation: 4.9 t/s ]\n\n\nExiting...\n",
+    "smoke_err": ""
+  }
+}

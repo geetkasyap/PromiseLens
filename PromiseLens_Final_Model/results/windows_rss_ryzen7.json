@@ -1,0 +1,42 @@
+{
+  "Q4_K_M": {
+    "rc": 0,
+    "wall_s": 43.38,
+    "free_ram_before_gib": 9.24,
+    "min_free_ram_during_gib": 0.16,
+    "peak_working_set_mb": 9768.8,
+    "peak_private_mb": 10924.8,
+    "passes_1_5_gib_reserve": false
+  },
+  "Q5_K_M": {
+    "rc": 0,
+    "wall_s": 46.76,
+    "free_ram_before_gib": 9.63,
+    "min_free_ram_during_gib": 0.42,
+    "peak_working_set_mb": 9368.8,
+    "peak_private_mb": 9417.6,
+    "passes_1_5_gib_reserve": false
+  },
+  "Q4_K_M_c2048": {
+    "rc": 0,
+    "ctx": 2048,
+    "wall_s": 38.05,
+    "free_ram_before_gib": 9.49,
+    "min_free_ram_during_gib": 4.93,
+    "peak_working_set_mb": 4426.2,
+    "peak_private_mb": 2513.1,
+    "passes_1_5_gib_reserve": true,
+    "valid_json_prefix": true
+  },
+  "Q5_K_M_c2048": {
+    "rc": 0,
+    "ctx": 2048,
+    "wall_s": 38.27,
+    "free_ram_before_gib": 9.42,
+    "min_free_ram_during_gib": 6.21,
+    "peak_working_set_mb": 3256.4,
+    "peak_private_mb": 1007.5,
+    "passes_1_5_gib_reserve": true,
+    "valid_json_prefix": true
+  }
+}

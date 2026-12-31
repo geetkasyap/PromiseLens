@@ -1,0 +1,21 @@
+{
+  "host": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "python": "3.14.3",
+    "cpu_count_logical": 16,
+    "ram": {
+      "total_gib": 15.42,
+      "free_gib": 6.11
+    },
+    "cpu_name": "AMD Ryzen 7 4800H with Radeon Graphics",
+    "power_state": "AC_charging_or_plugged"
+  },
+  "policy_component_only": {
+    "iterations": 500,
+    "p50_us": 235.0,
+    "p95_us": 329.4,
+    "p99_us": 566.9
+  },
+  "gguf_measured": false
+}

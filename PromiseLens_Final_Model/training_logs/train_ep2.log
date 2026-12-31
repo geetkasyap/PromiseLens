@@ -1,0 +1,116 @@
+Loaded 384 examples (skipped 0 > 1280 tokens)
+Loading base Qwen/Qwen3.5-4B (revision=851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a, 4-bit NF4, fp16) + LoRA /tmp/promiselens_v23/release/adapter_s2...
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]
+Fetching 2 files:  50%|█████     | 1/2 [00:39<00:39, 39.39s/it]
+Fetching 2 files: 100%|██████████| 2/2 [00:46<00:00, 20.36s/it]
+Fetching 2 files: 100%|██████████| 2/2 [00:46<00:00, 23.21s/it]
+
+Loading weights:   0%|          | 0/426 [00:00<?, ?it/s]
+Loading weights:   0%|          | 1/426 [00:01<08:08,  1.15s/it]
+Loading weights:   1%|▏         | 6/426 [00:01<01:10,  5.99it/s]
+Loading weights:   3%|▎         | 12/426 [00:01<00:32, 12.63it/s]
+Loading weights:   5%|▌         | 22/426 [00:01<00:16, 24.61it/s]
+Loading weights:   6%|▋         | 27/426 [00:01<00:14, 28.23it/s]
+Loading weights:   9%|▊         | 37/426 [00:01<00:09, 41.91it/s]
+Loading weights:  10%|█         | 44/426 [00:01<00:08, 43.06it/s]
+Loading weights:  12%|█▏        | 50/426 [00:02<00:08, 43.25it/s]
+Loading weights:  14%|█▍        | 61/426 [00:02<00:06, 58.06it/s]
+Loading weights:  16%|█▌        | 69/426 [00:02<00:06, 55.68it/s]
+Loading weights:  19%|█▊        | 79/426 [00:02<00:05, 63.67it/s]
+Loading weights:  21%|██        | 89/426 [00:02<00:05, 67.13it/s]
+Loading weights:  23%|██▎       | 97/426 [00:02<00:05, 60.52it/s]
+Loading weights:  24%|██▍       | 104/426 [00:02<00:05, 54.65it/s]
+Loading weights:  27%|██▋       | 115/426 [00:03<00:04, 66.93it/s]
+Loading weights:  29%|██▉       | 123/426 [00:03<00:05, 59.01it/s]
+Loading weights:  31%|███       | 132/426 [00:03<00:04, 62.51it/s]
+Loading weights:  33%|███▎      | 142/426 [00:03<00:04, 65.47it/s]
+Loading weights:  35%|███▍      | 149/426 [00:03<00:04, 58.57it/s]
+Loading weights:  37%|███▋      | 156/426 [00:03<00:04, 56.08it/s]
+Loading weights:  39%|███▉      | 167/426 [00:03<00:03, 68.28it/s]
+Loading weights:  41%|████      | 175/426 [00:04<00:04, 60.99it/s]
+Loading weights:  43%|████▎     | 185/426 [00:04<00:03, 65.84it/s]
+Loading weights:  46%|████▌     | 195/426 [00:04<00:03, 67.84it/s]
+Loading weights:  48%|████▊     | 203/426 [00:04<00:03, 61.23it/s]
+Loading weights:  49%|████▉     | 210/426 [00:04<00:03, 56.07it/s]
+Loading weights:  52%|█████▏    | 223/426 [00:04<00:02, 70.65it/s]
+Loading weights:  54%|█████▍    | 231/426 [00:04<00:02, 67.24it/s]
+Loading weights:  56%|█████▌    | 239/426 [00:04<00:03, 61.97it/s]
+Loading weights:  58%|█████▊    | 249/426 [00:05<00:02, 70.35it/s]
+Loading weights:  60%|██████    | 257/426 [00:05<00:02, 59.02it/s]
+Loading weights:  62%|██████▏   | 264/426 [00:05<00:02, 60.47it/s]
+Loading weights:  64%|██████▍   | 274/426 [00:05<00:02, 69.63it/s]
+Loading weights:  66%|██████▌   | 282/426 [00:05<00:02, 65.13it/s]
+Loading weights:  68%|██████▊   | 291/426 [00:05<00:01, 68.66it/s]
+Loading weights:  71%|███████   | 301/426 [00:05<00:01, 70.64it/s]
+Loading weights:  73%|███████▎  | 309/426 [00:06<00:01, 63.40it/s]
+Loading weights:  74%|███████▍  | 316/426 [00:06<00:01, 58.46it/s]
+Loading weights:  77%|███████▋  | 327/426 [00:06<00:01, 70.48it/s]
+Loading weights:  79%|███████▊  | 335/426 [00:06<00:01, 65.63it/s]
+Loading weights:  81%|████████  | 344/426 [00:06<00:01, 69.91it/s]
+Loading weights:  83%|████████▎ | 354/426 [00:06<00:01, 71.42it/s]
+Loading weights:  85%|████████▍ | 362/426 [00:06<00:01, 63.96it/s]
+Loading weights:  87%|████████▋ | 369/426 [00:07<00:00, 58.70it/s]
+Loading weights:  90%|████████▉ | 382/426 [00:07<00:00, 73.61it/s]
+Loading weights:  92%|█████████▏| 390/426 [00:07<00:00, 70.04it/s]
+Loading weights:  93%|█████████▎| 398/426 [00:07<00:00, 62.99it/s]
+Loading weights:  96%|█████████▌| 410/426 [00:07<00:00, 74.50it/s]
+Loading weights:  98%|█████████▊| 418/426 [00:07<00:00, 55.01it/s]
+Loading weights: 100%|██████████| 426/426 [00:07<00:00, 54.44it/s]
+/usr/local/lib/python3.13/dist-packages/peft/tuners/tuners_utils.py:1139: UserWarning: You have passed exclude_modules={'model.visual.blocks.9', 'model.visual.blocks.22.norm1', 'model.visual.blocks.17.mlp.linear_fc2', 'model.visual.blocks.17.attn.proj', 'model.visual.blocks.0.attn.qkv', 'model.visual.blocks.1', 'model.visual.blocks.4.attn.qkv', 'model.visual.blocks.1.attn.proj', 'model.visual.blocks.3.norm2', 'model.visual.blocks.13.mlp.linear_fc1', 'model.visual.blocks.12.attn', 'model.visual.blocks.10.attn.proj', 'model.visual.blocks.0.norm1', 'model.visual.blocks.6.mlp.act_fn', 'model.visual.merger', 'model.visual.blocks.12.mlp.act_fn', 'model.visual.blocks.12.mlp.linear_fc1', 'model.visual.merger.act_fn', 'model.visual.blocks.4.mlp', 'model.visual.blocks.21.attn.proj', 'model.visual.blocks.2.norm1', 'model.visual.blocks.18.attn', 'model.visual.blocks.3.attn', 'model.visual.blocks.18', 'model.visual.blocks.5.norm2', 'model.visual.blocks.1.attn.qkv', 'model.visual.blocks.4.attn.proj', 'model.visual.blocks.20', 'model.visual.blocks.4.norm1', 'model.visual.blocks.6.attn.qkv', 'model.visual.blocks.5.norm1', 'model.visual.blocks.7.mlp', 'model.visual.blocks.4.mlp.linear_fc1', 'model.visual.blocks.23.attn.proj', 'model.visual.blocks.8', 'model.visual.blocks.18.attn.proj', 'model.visual.blocks.17.mlp.linear_fc1', 'model.visual.blocks.6.attn', 'model.visual.blocks.11', 'model.visual.blocks.15.mlp.linear_fc1', 'model.visual.blocks.0.mlp.act_fn', 'model.visual.blocks.18.mlp.linear_fc1', 'model.visual.blocks.1.mlp', 'model.visual.blocks.8.mlp.linear_fc1', 'model.visual.blocks.17.mlp', 'model.visual.blocks.21.mlp', 'model.visual.blocks.7.norm1', 'model.visual.blocks.9.attn.proj', 'model.visual.blocks.5.attn.proj', 'model.visual.blocks.12.norm2', 'model.visual.blocks.10.mlp', 'model.visual.blocks.13.mlp.linear_fc2', 'model.visual.blocks.19.norm1', 'model.visual.blocks.14.mlp.linear_fc1', 'model.visual.blocks.3.attn.qkv', 'model.visual.blocks.8.mlp.linear_fc2', 'model.visual.blocks.17.mlp.act_fn', 'model.visual.blocks.17.norm2', 'model.visual.blocks.6.norm1', 'model.visual.blocks.10.norm2', 'model.visual.blocks.14', 'model.visual.blocks.2.attn.qkv', 'model.visual.blocks.12.attn.proj', 'model.visual.blocks.18.mlp', 'model.visual.patch_embed.proj', 'model.visual.blocks.19.mlp.act_fn', 'model.visual.blocks.19.attn', 'model.visual.blocks.22.mlp.linear_fc2', 'model.visual.blocks.0.mlp.linear_fc1', 'model.visual.blocks.10.attn', 'model.visual.blocks.15.mlp.linear_fc2', 'model.visual.blocks.5.attn', 'model.visual.blocks.7.attn', 'model.visual.blocks.20.norm1', 'model.visual.blocks.16.attn.qkv', 'model.visual.blocks.3.mlp.act_fn', 'model.visual', 'model.visual.blocks.20.attn.proj', 'model.visual.blocks.22.mlp.act_fn', 'model.visual.blocks.2.mlp.act_fn', 'model.visual.merger.linear_fc2', 'model.visual.blocks.11.mlp.linear_fc2', 'model.visual.blocks.21.attn.qkv', 'model.visual.blocks.11.norm2', 'model.visual.blocks.15.mlp', 'model.visual.blocks.5.mlp.linear_fc2', 'model.visual.blocks.0', 'model.visual.blocks.5.mlp', 'model.visual.blocks.22.norm2', 'model.visual.blocks.7.mlp.linear_fc1', 'model.visual.blocks.11.attn.proj', 'model.visual.blocks.9.norm1', 'model.visual.blocks.9.mlp', 'model.visual.blocks.20.mlp.act_fn', 'model.visual.blocks', 'model.visual.pos_embed', 'model.visual.blocks.6.mlp.linear_fc2', 'model.visual.blocks.1.norm2', 'model.visual.blocks.11.attn', 'model.visual.blocks.11.mlp.linear_fc1', 'model.visual.blocks.5.mlp.linear_fc1', 'model.visual.blocks.16.mlp', 'model.visual.blocks.21.mlp.act_fn', 'model.visual.blocks.19.attn.qkv', 'model.visual.blocks.0.mlp', 'model.visual.blocks.2.mlp.linear_fc2', 'model.visual.blocks.20.mlp.linear_fc1', 'model.visual.blocks.15.attn', 'model.visual.blocks.13.attn.proj', 'model.visual.blocks.21.mlp.linear_fc1', 'model.visual.blocks.23.attn.qkv', 'model.visual.blocks.10.norm1', 'model.visual.blocks.8.mlp.act_fn', 'model.visual.blocks.22.attn.qkv', 'model.visual.blocks.11.mlp.act_fn', 'model.visual.blocks.11.attn.qkv', 'model.visual.blocks.8.attn.qkv', 'model.visual.blocks.2', 'model.visual.blocks.9.mlp.act_fn', 'model.visual.blocks.18.norm1', 'model.visual.blocks.15.mlp.act_fn', 'model.visual.blocks.3', 'model.visual.blocks.8.norm1', 'model.visual.blocks.1.attn', 'model.visual.blocks.23.mlp.act_fn', 'model.visual.blocks.19.mlp', 'model.visual.blocks.3.mlp.linear_fc2', 'model.visual.blocks.13.attn.qkv', 'model.visual.blocks.16.norm1', 'model.visual.blocks.17.norm1', 'model.visual.blocks.15', 'model.visual.blocks.3.attn.proj', 'model.visual.blocks.16', 'model.visual.blocks.20.attn.qkv', 'model.visual.blocks.22.mlp', 'model.visual.blocks.15.attn.qkv', 'model.visual.blocks.7.mlp.act_fn', 'model.visual.blocks.14.norm1', 'model.visual.blocks.23.mlp.linear_fc2', 'model.visual.blocks.18.norm2', 'model.visual.blocks.17.attn', 'model.visual.blocks.19.mlp.linear_fc1', 'model.visual.blocks.4.mlp.act_fn', 'model.visual.blocks.1.mlp.act_fn', 'model.visual.blocks.20.norm2', 'model.visual.blocks.16.mlp.linear_fc2', 'model.visual.blocks.0.attn', 'model.visual.blocks.14.mlp', 'model.visual.blocks.19.attn.proj', 'model.visual.blocks.23.norm2', 'model.visual.blocks.23.norm1', 'model.visual.merger.norm', 'model.visual.blocks.6', 'model.visual.blocks.16.attn.proj', 'model.visual.blocks.10.mlp.linear_fc2', 'model.visual.blocks.0.mlp.linear_fc2', 'model.visual.blocks.11.mlp', 'model.visual.blocks.16.norm2', 'model.visual.blocks.10.mlp.linear_fc1', 'model.visual.blocks.14.norm2', 'model.visual.blocks.18.attn.qkv', 'model.visual.blocks.7.attn.proj', 'model.visual.blocks.12.norm1', 'model.visual.blocks.19.mlp.linear_fc2', 'model.visual.blocks.9.attn', 'model.visual.blocks.8.attn.proj', 'model.visual.blocks.13.attn', 'model.visual.blocks.13.norm1', 'model.visual.blocks.9.mlp.linear_fc1', 'model.visual.blocks.12.mlp', 'model.visual.blocks.18.mlp.act_fn', 'model.visual.blocks.13.mlp.act_fn', 'model.visual.blocks.1.mlp.linear_fc1', 'model.visual.blocks.7', 'model.visual.blocks.2.norm2', 'model.visual.blocks.14.mlp.linear_fc2', 'model.visual.blocks.6.attn.proj', 'model.visual.blocks.19.norm2', 'model.visual.blocks.16.mlp.linear_fc1', 'model.visual.blocks.23.mlp', 'model.visual.blocks.21.attn', 'model.visual.blocks.14.attn.proj', 'model.visual.blocks.23', 'model.visual.blocks.7.attn.qkv', 'model.visual.blocks.2.attn', 'model.visual.blocks.4', 'model.visual.blocks.23.mlp.linear_fc1', 'model.visual.blocks.2.mlp.linear_fc1', 'model.visual.blocks.14.attn.qkv', 'model.visual.blocks.8.mlp', 'model.visual.blocks.10.mlp.act_fn', 'model.visual.blocks.5.mlp.act_fn', 'model.visual.blocks.0.attn.proj', 'model.visual.blocks.16.attn', 'model.visual.blocks.15.norm2', 'model.visual.blocks.5', 'model.visual.blocks.1.mlp.linear_fc2', 'model.visual.blocks.10', 'model.visual.blocks.16.mlp.act_fn', 'model.visual.blocks.20.mlp.linear_fc2', 'model.visual.blocks.9.norm2', 'model.visual.blocks.10.attn.qkv', 'model.visual.blocks.0.norm2', 'model.visual.blocks.17', 'model.visual.blocks.12.attn.qkv', 'model.visual.blocks.6.mlp.linear_fc1', 'model.visual.blocks.21.norm2', 'model.visual.blocks.13.mlp', 'model.visual.blocks.13.norm2', 'model.visual.blocks.6.norm2', 'model.visual.blocks.21.mlp.linear_fc2', 'model.visual.blocks.8.attn', 'model.visual.blocks.22.attn', 'model.visual.blocks.15.norm1', 'model.visual.blocks.3.mlp.linear_fc1', 'model.visual.blocks.2.attn.proj', 'model.visual.blocks.22.attn.proj', 'model.visual.blocks.21.norm1', 'model.visual.blocks.20.mlp', 'model.visual.blocks.19', 'model.visual.blocks.15.attn.proj', 'model.visual.blocks.1.norm1', 'model.visual.blocks.6.mlp', 'model.visual.blocks.21', 'model.visual.blocks.12', 'model.visual.blocks.22', 'model.visual.blocks.14.attn', 'model.visual.blocks.9.mlp.linear_fc2', 'model.visual.blocks.7.norm2', 'model.visual.blocks.3.norm1', 'model.visual.blocks.4.attn', 'model.visual.blocks.20.attn', 'model.visual.patch_embed', 'model.visual.blocks.13', 'model.visual.blocks.18.mlp.linear_fc2', 'model.visual.rotary_pos_emb', 'model.visual.blocks.14.mlp.act_fn', 'model.visual.blocks.17.attn.qkv', 'model.visual.blocks.9.attn.qkv', 'model.visual.blocks.7.mlp.linear_fc2', 'model.visual.blocks.2.mlp', 'model.visual.blocks.12.mlp.linear_fc2', 'model.visual.blocks.11.norm1', 'model.visual.blocks.4.mlp.linear_fc2', 'model.visual.blocks.8.norm2', 'model.visual.blocks.4.norm2', 'model.visual.blocks.5.attn.qkv', 'model.visual.blocks.22.mlp.linear_fc1', 'model.visual.merger.linear_fc1', 'model.visual.blocks.23.attn', 'model.visual.blocks.3.mlp'} but no modules were excluded. Please check that exclude_modules was set correctly.
+  warnings.warn(
+trainable params: 84,934,656 || all params: 4,290,685,952 || trainable%: 1.9795
+Training 48 optimizer steps (2.0 epochs, micro_batch=1, grad_accum=16, eff_batch=16, lr=1e-05, buckets=(768, 896, 1024, 1152, 1280))...
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+[transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is not installed. This is correct but much slower; install `flash-linear-attention` for the optimized kernel.
+[step 1/48] ep=1 loss=0.08962 gnorm=3.041 lr=3.33e-06 elapsed=56.5s peak=5113MB
+[step 2/48] ep=1 loss=0.10193 gnorm=5.039 lr=6.67e-06 elapsed=107.3s peak=5601MB
+[step 3/48] ep=1 loss=0.06888 gnorm=1.709 lr=1.00e-05 elapsed=157.2s peak=5601MB
+[step 4/48] ep=1 loss=0.04843 gnorm=1.240 lr=9.99e-06 elapsed=209.8s peak=5601MB
+[step 5/48] ep=1 loss=0.04374 gnorm=1.431 lr=9.95e-06 elapsed=261.8s peak=5601MB
+[step 6/48] ep=1 loss=0.02119 gnorm=0.748 lr=9.89e-06 elapsed=314.5s peak=5601MB
+[step 7/48] ep=1 loss=0.03295 gnorm=0.747 lr=9.81e-06 elapsed=368.0s peak=5948MB
+[step 8/48] ep=1 loss=0.02848 gnorm=0.643 lr=9.70e-06 elapsed=419.5s peak=5948MB
+[step 9/48] ep=1 loss=0.02520 gnorm=0.632 lr=9.57e-06 elapsed=473.0s peak=5948MB
+[step 10/48] ep=1 loss=0.02235 gnorm=0.477 lr=9.41e-06 elapsed=525.5s peak=5948MB
+[step 11/48] ep=1 loss=0.02223 gnorm=0.462 lr=9.24e-06 elapsed=577.9s peak=5954MB
+[step 12/48] ep=1 loss=0.02282 gnorm=0.450 lr=9.05e-06 elapsed=632.9s peak=5954MB
+[step 13/48] ep=1 loss=0.01356 gnorm=0.336 lr=8.83e-06 elapsed=682.0s peak=5954MB
+[step 14/48] ep=1 loss=0.01542 gnorm=0.307 lr=8.60e-06 elapsed=732.1s peak=5954MB
+[step 15/48] ep=1 loss=0.01648 gnorm=0.273 lr=8.35e-06 elapsed=782.5s peak=5954MB
+[step 16/48] ep=1 loss=0.01280 gnorm=0.245 lr=8.08e-06 elapsed=834.3s peak=5954MB
+[step 17/48] ep=1 loss=0.01764 gnorm=0.375 lr=7.80e-06 elapsed=886.2s peak=5954MB
+[step 18/48] ep=1 loss=0.01146 gnorm=0.221 lr=7.50e-06 elapsed=938.6s peak=5954MB
+[step 19/48] ep=1 loss=0.01738 gnorm=0.385 lr=7.19e-06 elapsed=991.6s peak=5954MB
+[step 20/48] ep=1 loss=0.01205 gnorm=0.290 lr=6.87e-06 elapsed=1042.6s peak=5954MB
+[step 21/48] ep=1 loss=0.01284 gnorm=0.279 lr=6.55e-06 elapsed=1093.9s peak=5954MB
+[step 22/48] ep=1 loss=0.01010 gnorm=0.189 lr=6.21e-06 elapsed=1146.0s peak=6059MB
+[step 23/48] ep=1 loss=0.01280 gnorm=0.263 lr=5.87e-06 elapsed=1196.5s peak=6059MB
+[step 24/48] ep=1 loss=0.01503 gnorm=0.273 lr=5.52e-06 elapsed=1245.5s peak=6059MB
+Saved epoch-1 checkpoint -> /tmp/pl_v23_exp/candidate_ep1
+[step 25/48] ep=2 loss=0.00457 gnorm=0.128 lr=5.17e-06 elapsed=1299.5s peak=6059MB
+[step 26/48] ep=2 loss=0.00713 gnorm=0.126 lr=4.83e-06 elapsed=1350.8s peak=6059MB
+[step 27/48] ep=2 loss=0.00970 gnorm=0.188 lr=4.48e-06 elapsed=1402.9s peak=6059MB
+[step 28/48] ep=2 loss=0.00727 gnorm=0.140 lr=4.13e-06 elapsed=1455.1s peak=6059MB
+[step 29/48] ep=2 loss=0.00696 gnorm=0.150 lr=3.79e-06 elapsed=1507.8s peak=6059MB
+[step 30/48] ep=2 loss=0.00916 gnorm=0.182 lr=3.45e-06 elapsed=1560.2s peak=6059MB
+[step 31/48] ep=2 loss=0.00566 gnorm=0.147 lr=3.13e-06 elapsed=1610.9s peak=6059MB
+[step 32/48] ep=2 loss=0.00805 gnorm=0.192 lr=2.81e-06 elapsed=1663.7s peak=6059MB
+[step 33/48] ep=2 loss=0.00656 gnorm=0.168 lr=2.50e-06 elapsed=1714.1s peak=6059MB
+[step 34/48] ep=2 loss=0.00967 gnorm=0.245 lr=2.20e-06 elapsed=1764.1s peak=6059MB
+[step 35/48] ep=2 loss=0.00645 gnorm=0.106 lr=1.92e-06 elapsed=1817.0s peak=6059MB
+[step 36/48] ep=2 loss=0.00772 gnorm=0.125 lr=1.65e-06 elapsed=1868.7s peak=6059MB
+[step 37/48] ep=2 loss=0.00499 gnorm=0.124 lr=1.40e-06 elapsed=1921.3s peak=6059MB
+[step 38/48] ep=2 loss=0.00896 gnorm=0.224 lr=1.17e-06 elapsed=1972.9s peak=6059MB
+[step 39/48] ep=2 loss=0.00591 gnorm=0.166 lr=9.55e-07 elapsed=2023.8s peak=6059MB
+[step 40/48] ep=2 loss=0.01063 gnorm=0.220 lr=7.60e-07 elapsed=2075.4s peak=6059MB
+[step 41/48] ep=2 loss=0.00750 gnorm=0.174 lr=5.85e-07 elapsed=2128.0s peak=6059MB
+[step 42/48] ep=2 loss=0.00496 gnorm=0.106 lr=4.32e-07 elapsed=2179.9s peak=6059MB
+[step 43/48] ep=2 loss=0.00711 gnorm=0.151 lr=3.02e-07 elapsed=2232.8s peak=6059MB
+[step 44/48] ep=2 loss=0.00817 gnorm=0.174 lr=1.94e-07 elapsed=2283.7s peak=6059MB
+[step 45/48] ep=2 loss=0.00818 gnorm=0.188 lr=1.09e-07 elapsed=2333.6s peak=6059MB
+[step 46/48] ep=2 loss=0.00675 gnorm=0.169 lr=4.87e-08 elapsed=2385.1s peak=6059MB
+[step 47/48] ep=2 loss=0.00537 gnorm=0.151 lr=1.22e-08 elapsed=2435.8s peak=6059MB
+[step 48/48] ep=2 loss=0.00662 gnorm=0.120 lr=0.00e+00 elapsed=2486.9s peak=6059MB
+SAVED Stage-2 polished adapter + run_manifest.json -> /tmp/pl_v23_exp/candidate

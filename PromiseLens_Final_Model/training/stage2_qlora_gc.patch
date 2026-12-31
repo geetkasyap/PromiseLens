@@ -1,0 +1,30 @@
+--- training/stage2_qlora_polish.py
++++ experiment_v23/stage2_qlora_gc.py
+@@ -118,7 +118,8 @@
+     )
+     base.config.use_cache = False
+     if args.enable_grad_checkpointing:
+-        base.gradient_checkpointing_enable()
++        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
++        base.enable_input_require_grads()
+     model = PeftModel.from_pretrained(base, str(args.adapter_in), is_trainable=True)
+     # Keep trainable LoRA weights in fp32 for stable AdamW updates
+     for p in model.parameters():
+@@ -196,7 +197,7 @@
+                 scheduler.step()
+                 optimizer.zero_grad()
+                 step += 1
+-                if step == 1 or step % 15 == 0 or step == total_steps:
++                if step == 1 or step % (1 if total_steps <= 60 else 15) == 0 or step == total_steps:
+                     elapsed = time.time() - t0
+                     cur_lr = scheduler.get_last_lr()[0]
+                     peak_mb = int(torch.cuda.max_memory_allocated() / 1e6) if torch.cuda.is_available() else 0
+@@ -219,7 +220,7 @@
+     tokenizer.save_pretrained(str(args.adapter_out))
+ 
+     manifest = {
+-        "script_provenance": "reconstructed_port_of_live_colab_t4_recipe",
++        "script_provenance": "v23_patched_gc_use_reentrant_false_input_require_grads_all_steps_logged",
+         "model_id": args.model_id,
+         "base_revision": args.revision,
+         "adapter_in": str(args.adapter_in),

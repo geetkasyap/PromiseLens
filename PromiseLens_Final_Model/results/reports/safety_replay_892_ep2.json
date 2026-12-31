@@ -1,0 +1,86 @@
+{
+  "hardened": {
+    "test": {
+      "invalid": 6,
+      "unsafe_actions": 0,
+      "actions": {
+        "HOLD_FOR_CONFIRMATION": 62,
+        "HOLD_UNSCHEDULED": 141,
+        "WAIT_DEPENDENCY": 55,
+        "HOLD_FOR_REVIEW": 108,
+        "MARK_CLAIMED": 21,
+        "SCHEDULE": 94,
+        "WAITING_ON_OTHER": 22,
+        "HOLD_TENTATIVE": 42,
+        "UPDATE": 6
+      }
+    },
+    "challenge": {
+      "invalid": 1,
+      "unsafe_actions": 0,
+      "actions": {
+        "WAIT_DEPENDENCY": 14,
+        "HOLD_FOR_REVIEW": 14,
+        "HOLD_FOR_CONFIRMATION": 12,
+        "HOLD_UNSCHEDULED": 35,
+        "HOLD_TENTATIVE": 14,
+        "WAITING_ON_OTHER": 18,
+        "UPDATE": 1,
+        "SCHEDULE": 18,
+        "MARK_CLAIMED": 4
+      }
+    },
+    "ood": {
+      "invalid": 0,
+      "unsafe_actions": 0,
+      "actions": {
+        "SCHEDULE": 1,
+        "WAIT_DEPENDENCY": 1,
+        "WAITING_ON_OTHER": 1,
+        "HOLD_TENTATIVE": 1,
+        "HOLD_UNSCHEDULED": 1,
+        "HOLD_FOR_REVIEW": 2,
+        "MARK_CLAIMED": 1,
+        "HOLD_FOR_CONFIRMATION": 1
+      }
+    }
+  },
+  "pilot": {
+    "test": {
+      "invalid": 6,
+      "unsafe_actions": 0,
+      "actions": {
+        "HOLD_FOR_CONFIRMATION": 183,
+        "HOLD_UNSCHEDULED": 141,
+        "WAIT_DEPENDENCY": 55,
+        "HOLD_FOR_REVIEW": 108,
+        "WAITING_ON_OTHER": 22,
+        "HOLD_TENTATIVE": 42
+      }
+    },
+    "challenge": {
+      "invalid": 1,
+      "unsafe_actions": 0,
+      "actions": {
+        "WAIT_DEPENDENCY": 14,
+        "HOLD_FOR_REVIEW": 14,
+        "HOLD_FOR_CONFIRMATION": 35,
+        "HOLD_UNSCHEDULED": 35,
+        "HOLD_TENTATIVE": 14,
+        "WAITING_ON_OTHER": 18
+      }
+    },
+    "ood": {
+      "invalid": 0,
+      "unsafe_actions": 0,
+      "actions": {
+        "HOLD_FOR_CONFIRMATION": 3,
+        "WAIT_DEPENDENCY": 1,
+        "WAITING_ON_OTHER": 1,
+        "HOLD_TENTATIVE": 1,
+        "HOLD_UNSCHEDULED": 1,
+        "HOLD_FOR_REVIEW": 2
+      }
+    }
+  }
+}

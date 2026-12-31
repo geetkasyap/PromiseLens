@@ -1,0 +1,8 @@
+{
+  "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "adapter_tag": "ep2",
+  "adapter_sha256": "525b28e0c51187a5db62928166464a7490857ed0bc688c7c09727de1d2b3d20c",
+  "input_sha256": "37157d0bd21832d186170d8dfb6f7e62ca1a4d5330bf9c16ab1ea275252e4916",
+  "output_sha256": "967106daad42a1e8dc6c5421978e3d9526ba416a44200977b03dea4382592ac2",
+  "inference_seconds": 92.86
+}

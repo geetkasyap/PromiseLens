@@ -1,0 +1,8 @@
+{
+  "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "adapter_tag": "ref",
+  "adapter_sha256": "a1b9be1623dc88ae810777553333649ceb26ec523768b1eda94cd07e6a82da98",
+  "input_sha256": "6a9963830e39253cc2a04cda8cada648c966fd281ed47fadb024d4f023b6d707",
+  "output_sha256": "e5096cf2b3207dd19a3bd81f5f04c19085a3d19658a81524bd186f3814cb379b",
+  "inference_seconds": 596.63
+}

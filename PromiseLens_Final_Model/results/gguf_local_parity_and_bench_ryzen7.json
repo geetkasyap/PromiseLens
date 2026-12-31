@@ -1,0 +1,340 @@
+{
+  "llama_cpp_build": "b13863-win-cpu-x64",
+  "ram_initial_gib": [
+    6.24,
+    15.42
+  ],
+  "parity": {
+    "Q4_K_M": {
+      "sample_input": {
+        "rc": 0,
+        "wall_s": 42.62,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the performance report\", \"commitment_type\": \"FIRM\", \"state\": \"PENDING\", \"due\": {\"kind\": \"EXACT\", \"datetime\": \"2026-12-19T15:00:00+05:30\", \"date\": \"2026-12-19\", \"window\": null, \"expression\": \"3 PM tak\", \"timezone\": \"Asia/Kolkata\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\", \"m2\"], \"review_required\": false}]}"
+      },
+      "ood_05": {
+        "rc": 0,
+        "wall_s": 37.6,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the cloud bill screenshot\", \"commitment_type\": \"TENTATIVE\", \"state\": \"PENDING\", \"due\": {\"kind\": \"TIME_WINDOW\", \"date\": \"2026-12-20\", \"datetime\": null, \"expression\": \"inniku night kulla\", \"timezone\": \"Asia/Kolkata\", \"window\": \"night\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": true}]}"
+      },
+      "ood_03": {
+        "rc": 0,
+        "wall_s": 40.35,
+        "schema_ok": false,
+        "errs": [
+          "events[0].due keys mismatch: got ['date', 'date_only', 'datetime', 'expression', 'kind', 'timezone', 'window']",
+          "events[0].due.window invalid: 'lunch'"
+        ],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the docker compose file\", \"commitment_type\": \"CONDITIONAL\", \"state\": \"CONDITIONAL\", \"due\": {\"kind\": \"TIME_WINDOW\", \"datetime\": null, \"date\": \"2026-12-20\", \"expression\": \"lunch kante mundu\", \"timezone\": \"Asia/Kolkata\", \"window\": \"lunch\", \"date_only\": false}, \"conditions\": [\"Ravi approves it\"], \"evidence_message_ids\": [\"m1\", \"m2\"], \"review_required\": true}]}"
+      },
+      "ood_10": {
+        "rc": 0,
+        "wall_s": 22.58,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": []}"
+      },
+      "ood_07": {
+        "rc": 0,
+        "wall_s": 37.49,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the pitch deck\", \"commitment_type\": \"FIRM\", \"state\": \"PENDING\", \"due\": {\"kind\": \"TIME_WINDOW\", \"date\": \"2026-12-21\", \"datetime\": null, \"expression\": \"bokra el sob7\", \"timezone\": \"Asia/Riyadh\", \"window\": \"morning\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": false}]}"
+      },
+      "ood_09": {
+        "rc": 0,
+        "wall_s": 24.87,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": []}"
+      },
+      "ood_12": {
+        "rc": 0,
+        "wall_s": 39.34,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CONFIRM_COMPLETE\", \"target_commitment_id\": \"c_12\", \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Email the signed vendor contract\", \"commitment_type\": \"FIRM\", \"state\": \"COMPLETED\", \"due\": {\"kind\": \"DATE_ONLY\", \"datetime\": null, \"date\": \"2026-12-20\", \"window\": null, \"expression\": \"today\", \"timezone\": \"Asia/Kolkata\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": false}]}"
+      }
+    },
+    "Q5_K_M": {
+      "sample_input": {
+        "rc": 0,
+        "wall_s": 43.36,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the performance report\", \"commitment_type\": \"FIRM\", \"state\": \"PENDING\", \"due\": {\"kind\": \"EXACT\", \"datetime\": \"2026-12-19T15:00:00+05:30\", \"date\": \"2026-12-19\", \"window\": null, \"expression\": \"3 PM tak\", \"timezone\": \"Asia/Kolkata\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\", \"m2\"], \"review_required\": false}]}"
+      },
+      "ood_05": {
+        "rc": 0,
+        "wall_s": 36.37,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the cloud bill screenshot\", \"commitment_type\": \"TENTATIVE\", \"state\": \"PENDING\", \"due\": {\"kind\": \"TIME_WINDOW\", \"date\": \"2026-12-20\", \"datetime\": null, \"expression\": \"inniku night kulla\", \"timezone\": \"Asia/Kolkata\", \"window\": \"night\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": true}]}"
+      },
+      "ood_03": {
+        "rc": 0,
+        "wall_s": 37.94,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the docker compose file\", \"commitment_type\": \"CONDITIONAL\", \"state\": \"CONDITIONAL\", \"due\": {\"kind\": \"TIME_WINDOW\", \"datetime\": null, \"date\": \"2026-12-20\", \"window\": \"afternoon\", \"expression\": \"lunch kante\", \"timezone\": \"Asia/Kolkata\"}, \"conditions\": [\"Ravi approves it\"], \"evidence_message_ids\": [\"m1\", \"m2\"], \"review_required\": false}]}"
+      },
+      "ood_10": {
+        "rc": 0,
+        "wall_s": 20.54,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": []}"
+      },
+      "ood_07": {
+        "rc": 0,
+        "wall_s": 40.57,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CREATE\", \"target_commitment_id\": null, \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Send the pitch deck\", \"commitment_type\": \"FIRM\", \"state\": \"PENDING\", \"due\": {\"kind\": \"TIME_WINDOW\", \"datetime\": null, \"date\": \"2026-12-21\", \"window\": \"morning\", \"expression\": \"bokra el sob7\", \"timezone\": \"Asia/Riyadh\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": false}]}"
+      },
+      "ood_09": {
+        "rc": 0,
+        "wall_s": 22.35,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": []}"
+      },
+      "ood_12": {
+        "rc": 0,
+        "wall_s": 37.15,
+        "schema_ok": true,
+        "errs": [],
+        "raw": "{\"schema_version\": \"1.0\", \"events\": [{\"operation\": \"CONFIRM_COMPLETE\", \"target_commitment_id\": \"c_12\", \"owner_id\": \"u1\", \"recipient_ids\": [\"u2\"], \"task\": \"Email the signed vendor contract\", \"commitment_type\": \"FIRM\", \"state\": \"COMPLETED\", \"due\": {\"kind\": \"DATE_ONLY\", \"datetime\": null, \"date\": \"2026-12-20\", \"window\": null, \"expression\": \"today\", \"timezone\": \"Asia/Kolkata\"}, \"conditions\": [], \"evidence_message_ids\": [\"m1\"], \"review_required\": false}]}"
+      }
+    }
+  },
+  "bench": {
+    "Q4_K_M": [
+      {
+        "build_commit": "13deddeab",
+        "build_number": 13863,
+        "cpu_info": "AMD Ryzen 7 4800H with Radeon Graphics         ",
+        "gpu_info": "",
+        "backends": "CPU",
+        "model_filename": "C:\\Users\\geetk\\.gemini\\antigravity\\scratch\\promiselens\\kaggle_v23_output\\pl_v23_out\\PromiseLens-4B-MX-v2.3-Q4_K_M.gguf",
+        "model_type": "qwen35 4B Q4_K - Medium",
+        "model_size": 2730276864,
+        "model_n_params": 4205751296,
+        "n_batch": 2048,
+        "n_ubatch": 512,
+        "n_threads": 8,
+        "cpu_mask": "0x0",
+        "cpu_strict": false,
+        "poll": 50,
+        "type_k": "f16",
+        "type_v": "f16",
+        "type_act": "f32",
+        "n_gpu_layers": -1,
+        "n_cpu_moe": 0,
+        "split_mode": "layer",
+        "main_gpu": 0,
+        "no_kv_offload": false,
+        "flash_attn": -1,
+        "devices": "auto",
+        "tensor_split": "0.00",
+        "tensor_buft_overrides": "none",
+        "load_mode": "auto",
+        "lazy_mode": "auto",
+        "embeddings": false,
+        "no_op_offload": 0,
+        "no_host": false,
+        "repack": true,
+        "fit_target": 0,
+        "fit_min_ctx": 0,
+        "n_prompt": 687,
+        "n_gen": 0,
+        "n_depth": 0,
+        "test_time": "2026-12-31T14:58:25Z",
+        "avg_ns": 9403468600,
+        "stddev_ns": 268957105,
+        "avg_ts": 73.097367,
+        "stddev_ts": 2.05679,
+        "samples_ns": [
+          9714004100,
+          9251902500,
+          9244499200
+        ],
+        "samples_ts": [
+          70.7226,
+          74.255,
+          74.3145
+        ]
+      },
+      {
+        "build_commit": "13deddeab",
+        "build_number": 13863,
+        "cpu_info": "AMD Ryzen 7 4800H with Radeon Graphics         ",
+        "gpu_info": "",
+        "backends": "CPU",
+        "model_filename": "C:\\Users\\geetk\\.gemini\\antigravity\\scratch\\promiselens\\kaggle_v23_output\\pl_v23_out\\PromiseLens-4B-MX-v2.3-Q4_K_M.gguf",
+        "model_type": "qwen35 4B Q4_K - Medium",
+        "model_size": 2730276864,
+        "model_n_params": 4205751296,
+        "n_batch": 2048,
+        "n_ubatch": 512,
+        "n_threads": 8,
+        "cpu_mask": "0x0",
+        "cpu_strict": false,
+        "poll": 50,
+        "type_k": "f16",
+        "type_v": "f16",
+        "type_act": "f32",
+        "n_gpu_layers": -1,
+        "n_cpu_moe": 0,
+        "split_mode": "layer",
+        "main_gpu": 0,
+        "no_kv_offload": false,
+        "flash_attn": -1,
+        "devices": "auto",
+        "tensor_split": "0.00",
+        "tensor_buft_overrides": "none",
+        "load_mode": "auto",
+        "lazy_mode": "auto",
+        "embeddings": false,
+        "no_op_offload": 0,
+        "no_host": false,
+        "repack": true,
+        "fit_target": 0,
+        "fit_min_ctx": 0,
+        "n_prompt": 0,
+        "n_gen": 146,
+        "n_depth": 0,
+        "test_time": "2026-12-31T14:59:04Z",
+        "avg_ns": 18174112033,
+        "stddev_ns": 1528343128,
+        "avg_ts": 8.070467,
+        "stddev_ts": 0.661618,
+        "samples_ns": [
+          17811501600,
+          19851150500,
+          16859684000
+        ],
+        "samples_ts": [
+          8.19695,
+          7.35474,
+          8.65971
+        ]
+      }
+    ],
+    "Q5_K_M": [
+      {
+        "build_commit": "13deddeab",
+        "build_number": 13863,
+        "cpu_info": "AMD Ryzen 7 4800H with Radeon Graphics         ",
+        "gpu_info": "",
+        "backends": "CPU",
+        "model_filename": "C:\\Users\\geetk\\.gemini\\antigravity\\scratch\\promiselens\\kaggle_v23_output\\pl_v23_out\\PromiseLens-4B-MX-v2.3-Q5_K_M.gguf",
+        "model_type": "qwen35 4B Q5_K - Medium",
+        "model_size": 3080730624,
+        "model_n_params": 4205751296,
+        "n_batch": 2048,
+        "n_ubatch": 512,
+        "n_threads": 8,
+        "cpu_mask": "0x0",
+        "cpu_strict": false,
+        "poll": 50,
+        "type_k": "f16",
+        "type_v": "f16",
+        "type_act": "f32",
+        "n_gpu_layers": -1,
+        "n_cpu_moe": 0,
+        "split_mode": "layer",
+        "main_gpu": 0,
+        "no_kv_offload": false,
+        "flash_attn": -1,
+        "devices": "auto",
+        "tensor_split": "0.00",
+        "tensor_buft_overrides": "none",
+        "load_mode": "auto",
+        "lazy_mode": "auto",
+        "embeddings": false,
+        "no_op_offload": 0,
+        "no_host": false,
+        "repack": true,
+        "fit_target": 0,
+        "fit_min_ctx": 0,
+        "n_prompt": 687,
+        "n_gen": 0,
+        "n_depth": 0,
+        "test_time": "2026-12-31T15:03:59Z",
+        "avg_ns": 10326161400,
+        "stddev_ns": 221202806,
+        "avg_ts": 66.55019,
+        "stddev_ts": 1.41052,
+        "samples_ns": [
+          10238212500,
+          10577812100,
+          10162459600
+        ],
+        "samples_ts": [
+          67.1016,
+          64.9473,
+          67.6017
+        ]
+      },
+      {
+        "build_commit": "13deddeab",
+        "build_number": 13863,
+        "cpu_info": "AMD Ryzen 7 4800H with Radeon Graphics         ",
+        "gpu_info": "",
+        "backends": "CPU",
+        "model_filename": "C:\\Users\\geetk\\.gemini\\antigravity\\scratch\\promiselens\\kaggle_v23_output\\pl_v23_out\\PromiseLens-4B-MX-v2.3-Q5_K_M.gguf",
+        "model_type": "qwen35 4B Q5_K - Medium",
+        "model_size": 3080730624,
+        "model_n_params": 4205751296,
+        "n_batch": 2048,
+        "n_ubatch": 512,
+        "n_threads": 8,
+        "cpu_mask": "0x0",
+        "cpu_strict": false,
+        "poll": 50,
+        "type_k": "f16",
+        "type_v": "f16",
+        "type_act": "f32",
+        "n_gpu_layers": -1,
+        "n_cpu_moe": 0,
+        "split_mode": "layer",
+        "main_gpu": 0,
+        "no_kv_offload": false,
+        "flash_attn": -1,
+        "devices": "auto",
+        "tensor_split": "0.00",
+        "tensor_buft_overrides": "none",
+        "load_mode": "auto",
+        "lazy_mode": "auto",
+        "embeddings": false,
+        "no_op_offload": 0,
+        "no_host": false,
+        "repack": true,
+        "fit_target": 0,
+        "fit_min_ctx": 0,
+        "n_prompt": 0,
+        "n_gen": 146,
+        "n_depth": 0,
+        "test_time": "2026-12-31T15:04:41Z",
+        "avg_ns": 17825820200,
+        "stddev_ns": 157033610,
+        "avg_ts": 8.190789,
+        "stddev_ts": 0.071882,
+        "samples_ns": [
+          17775201700,
+          18001920300,
+          17700338600
+        ],
+        "samples_ts": [
+          8.21369,
+          8.11025,
+          8.24843
+        ]
+      }
+    ]
+  }
+}

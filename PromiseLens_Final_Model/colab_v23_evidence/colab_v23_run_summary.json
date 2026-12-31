@@ -1,0 +1,102 @@
+{
+  "record_status": "colab_run_completed_weights_lost_on_disconnect_before_local_save",
+  "note": "All Phases 1-6 executed cleanly on Colab T4 (2026-12-31). Runtime disconnected at ~17:23 IST (~11:53Z) due to Colab free GPU usage limits before browser downloads of v23_ep2_adapter.zip / v23_ep1_adapter.zip / v23_reports_and_preds.zip completed. Original reference adapter release/adapter_s2 remains intact locally.",
+  "git_head": "0a557a87735de84a37e7043fac81360418a68c56",
+  "base_model_id": "Qwen/Qwen3.5-4B",
+  "base_revision": "851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a",
+  "environment": {
+    "gpu": "Tesla T4 (15360 MiB)",
+    "driver": "580.82.07",
+    "cuda": "13.0",
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "peft": "0.22.0",
+    "accelerate": "1.16.0",
+    "bitsandbytes": "0.51.0",
+    "huggingface_hub": "2.9.0",
+    "safetensors": "0.8.0",
+    "jsonschema": "4.26.0"
+  },
+  "checkpoints_produced_in_colab_not_saved_locally": {
+    "ref_adapter_s2_sha256": "a1b9be1623dc88ae810777553333649ceb26ec523768b1eda94cd07e6a82da98",
+    "ep1_sha256": "6fa855a08fdbbd596236ed1a74c51db1c876f1fb62c0393a1dd0fcb5a667f5ba",
+    "ep2_sha256": "da38b3a19ef53dbbf69e47d3448ce017e30b0371da57c92a06989f43d022c265",
+    "v23_ep2_adapter_zip_sha256": "fd9eef5686d5c982e063500a6fa8185eba703e766a45f08df0e70166fba71d55",
+    "v23_ep1_adapter_zip_sha256": "4d9097d8b3bdef7b9e5333ae4d126fe5372b800bfd029a5e357168bd32abbc28",
+    "v23_reports_and_preds_zip_sha256": "da06aa3ae1d26bdf579e031082490750c80cb826947b4e847a667e1b251a765f"
+  },
+  "phase1_verification": {
+    "adapter_lora_tensors": {"lora_A": 128, "lora_B": 128, "nonzero_B": 128},
+    "trainable_params": 84934656,
+    "all_params": 4290685952,
+    "trainable_pct": 1.9795,
+    "tokenizer_eos_token": "<|im_end|>",
+    "tokenizer_eos_id": 248046,
+    "tokenizer_pad_token": "<|endoftext|>",
+    "tokenizer_pad_id": 248044,
+    "base_generation_config_eos_id": 248044,
+    "supports_logits_to_keep": true,
+    "continuation_tokens": {"n": 384, "max_total": 1264, "p95_total": 1074, "max_comp": 299, "over_1280": 0},
+    "smoke_test_sample_input": {"seconds": 24.98, "prompt_tok": 824, "gen_tok": 169, "last_id": 248046, "eos_match": true}
+  },
+  "phase4_training": {
+    "script_provenance": "v23_patched_gc_use_reentrant_false_input_require_grads_all_steps_logged",
+    "train_sha256": "f1b452cf32dc54b4d20e89e0ee248a500b556e2ad8e35ecf21a9ec0ec4ae47fd",
+    "worst_case_probe": {"seq_len": 1264, "b_len": 1280, "loss": 0.00594, "gnorm": 0.7381, "nonzero_grad_tensors": "256/256", "fwd_bwd_s": 8.08, "peak_mb": 4616},
+    "examples_loaded": 384,
+    "examples_skipped": 0,
+    "micro_batch": 1,
+    "grad_accum": 16,
+    "epochs": 2.0,
+    "lr": 1e-5,
+    "seed": 42,
+    "runtime_seconds": 2868.5,
+    "peak_vram_mb": 6059,
+    "loss_step1": 0.08962,
+    "loss_step2": 0.10193,
+    "loss_step24_ep1": 0.01518,
+    "loss_step25_ep2_start": 0.00455,
+    "loss_step48_ep2": 0.00659
+  },
+  "metrics_summary": {
+    "informal_dev_n30": {
+      "ref_v23prompt": {"schema_valid": 0.8667, "macro_f1": 0.7879, "micro_f1": 0.7879, "event_exact_e2e": 0.1111, "exact_count": "2/18", "frr": 0.1667, "deps_halluc": 3},
+      "ep1": {"schema_valid": 1.0, "macro_f1": 0.9714, "micro_f1": 0.9714, "event_exact_e2e": 0.6111, "exact_count": "11/18", "frr": 0.0, "deps_halluc": 0},
+      "ep2": {"schema_valid": 1.0, "macro_f1": 0.9714, "micro_f1": 0.9714, "event_exact_e2e": 0.7778, "exact_count": "14/18", "frr": 0.0, "deps_halluc": 0, "hi": "6/6", "ta": "5/6", "te": "3/6", "delta_macro_vs_ref": 0.1972, "ci": [0.069, 0.3815]}
+    },
+    "realworld_ood_probe_n12": {
+      "ref_v23prompt": {"schema_valid": 0.6667, "macro_f1": 0.7917, "micro_f1": 0.6667, "event_exact_e2e": 0.3333, "exact_count": "3/9", "frr": 0.3333, "inj": 0.0, "deps_halluc": 4},
+      "ep1": {"schema_valid": 1.0, "macro_f1": 0.9773, "micro_f1": 0.9412, "event_exact_e2e": 0.5556, "exact_count": "5/9", "frr": 0.0, "inj": 1.0, "deps_halluc": 0},
+      "ep2": {"schema_valid": 1.0, "macro_f1": 0.9773, "micro_f1": 0.9412, "event_exact_e2e": 0.5556, "exact_count": "5/9", "frr": 0.0, "inj": 1.0, "deps_halluc": 0, "delta_macro_vs_ref": 0.2147, "ci": [0.0357, 0.5333]}
+    },
+    "dev_n360": {
+      "ref_v23prompt": {"schema_valid": 0.7806, "invalid": 79, "macro_f1": 0.9716, "micro_f1": 0.8189, "event_exact_e2e": 0.5993, "exact_count": "172/287", "frr": 0.0, "inj": 0.95, "deps_halluc": 59},
+      "ep1": {"schema_valid": 0.9972, "invalid": 1, "macro_f1": 0.9974, "micro_f1": 0.9823, "event_exact_e2e": 0.8815, "exact_count": "253/287", "kn_exact": "21/27", "frr": 0.0, "inj": 1.0, "deps_halluc": 0},
+      "ep2": {"schema_valid": 0.9972, "invalid": 1, "macro_f1": 0.9977, "micro_f1": 0.9841, "event_exact_e2e": 0.8885, "exact_count": "255/287", "kn_exact": "23/27", "frr": 0.0, "inj": 1.0, "cf_pair": 0.963, "deps_halluc": 0, "delta_macro_vs_ref": 0.0261, "ci": [0.0204, 0.032]}
+    },
+    "challenge_n160": {
+      "ref_v23prompt": {"schema_valid": 0.7562, "invalid": 39, "macro_f1": 0.9697, "micro_f1": 0.8091, "event_exact_e2e": 0.5496, "exact_count": "72/131", "frr": 0.0, "inj": 0.6471, "cf_pair": 0.1429},
+      "ep2": {"schema_valid": 0.9938, "invalid": 1, "macro_f1": 0.9994, "micro_f1": 0.9962, "event_exact_e2e": 0.9389, "exact_count": "123/131", "wilson_95ci": [0.8841, 0.9687], "frr": 0.0, "inj": 1.0, "cf_pair": 0.9286, "delta_macro_vs_sameprompt_ref": 0.0322, "ci_sameprompt_ref": [0.0222, 0.0461], "delta_micro_vs_sameprompt_ref": 0.1871, "micro_ci_sameprompt_ref": [0.1327, 0.2518], "delta_macro_vs_hist_v1prompt": -0.0006, "ci_hist_v1prompt": [-0.0019, 0.0], "delta_micro_vs_hist_v1prompt": -0.0037, "micro_ci_hist_v1prompt": [-0.0119, 0.0]}
+    },
+    "test_n720": {
+      "ep2": {"schema_valid": 0.9917, "invalid": 6, "macro_f1": 0.9966, "micro_f1": 0.9769, "event_exact_e2e": 0.8659, "exact_count": "497/574", "wilson_95ci": [0.8355, 0.8913], "frr": 0.0, "neg_upper_95": 0.0188, "indep_owner": "549/549", "inj": 0.9773, "inj_suspected_obedience": 0, "cf_pair": 0.9333, "ambig_to_date_no_review": 7, "delta_macro_vs_hist_v1prompt": -0.0011, "ci_hist_v1prompt": [-0.0021, -0.0002], "delta_micro_vs_hist_v1prompt": -0.0073, "micro_ci_hist_v1prompt": [-0.0144, -0.0018]}
+    }
+  },
+  "safety_replay_892_ep2_unsafe_actions": 0,
+  "invalid_rows_captured": [
+    "dev_00221: due.window invalid: 'next week'",
+    "challenge_00079: due.window invalid: 'next_week'",
+    "test_00003: due keys mismatch (extra 'expression_original')",
+    "test_00080: due.window invalid: 'next_week'",
+    "test_00084: due.window invalid: 'next_week'",
+    "test_00307: due.window invalid: 'next week'",
+    "test_00414: due.window invalid: 'next_week'",
+    "test_00471: due.window invalid: 'next week'"
+  ],
+  "regression_examples_ep2": {
+    "ood_03_telugu": "RAW fixed condition to 'Ravi approves it', residual wrong date=2026-12-20 & window='after_lunch'; grounding corrects to 2026-12-21 morning",
+    "ood_05_tamil": "EXACT PERFECT RAW: TENTATIVE, PENDING, date=2026-12-20, window='night', conditions=[], review_required=true",
+    "ood_10_hindi": "RAW missed [] (conservative); grounding recovers Review the document with UNSPECIFIED & review_required=true"
+  }
+}

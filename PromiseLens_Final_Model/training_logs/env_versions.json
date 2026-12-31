@@ -1,0 +1,1 @@
+{"py": "3.13.16", "torch": "2.11.0+cu130", "cuda": "13.0", "n_gpu": 2, "transformers": "5.20.2", "peft": "0.22.0", "accelerate": "1.16.0", "bitsandbytes": "0.51.0", "hf_hub": "2.9.0", "safetensors": "0.8.0"}
